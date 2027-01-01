@@ -1,0 +1,51 @@
+# Roadmap
+
+Each row is one OpenSpec change. The symmetric vortex goes all the way from track to
+adjusted `fort.22` first. The generalized vortex then reuses every part.
+
+| Order | Change | Result | State |
+|---|---|---|---|
+| 1 | `build-track-core` | Tested library that reads, checks, edits and writes tracks without loss | Ready for approval |
+| 2 | `export-symmetric-forcing` | ADCIRC `fort.22` for the symmetric vortex, plus a command line to inspect, check and convert tracks | Planned |
+| 3 | `adjust-to-observations` | Track corrected toward observations, with uncertainty, for the symmetric vortex | Proposal and design drafted |
+| 4 | `support-generalized-holland` | Export, wind calculation and adjustment for the Generalized Asymmetric Holland Model | Planned |
+| 5 | `build-map-editor` | New map editor: view, select, drag, undo, and compare with the original and with observations | Planned |
+| 6 | `browse-forecasts` | Forecast files by start time and model, including ensembles | Planned |
+| 7 | `add-reference-layers` | Shapefile, GeoJSON and KML overlays with time-matched points | Planned |
+| 8 | `package-desktop` | Offline desktop application; `legacy/` is removed | Planned |
+
+Later candidates: families of perturbed tracks drawn from the adjustment's uncertainty,
+and adjustment to water levels using surge model runs.
+
+## Notes for change 2, from ADCIRC's source
+
+Source: `src/nws08.F90` at commit 452678a (10 December 2026).
+
+- Rows are read by fixed character position. Only BEST, OFCL and CALM are accepted.
+- The hour is read but not the minute. A second BEST row in the same hour is skipped
+  without a message, so rows between hours need an explicit rule.
+- Wind radii, outer pressure and outer radius have no effect. The background is 1013 hPa.
+- A zero pressure stops the run in a forecast row, but not in a best-track row.
+- Maximum winds are taken as 1-minute averages by default, and multiplied by 0.8928 to
+  give the 10-minute winds that drive the model.
+- OceanMeshStudio already writes `fort.22` with the rows unchanged. The export should
+  agree with it on the same storm.
+
+## Notes for change 4
+
+- ADCIRC's generalized model needs hours from the start of the run, then ADCIRC's own
+  `aswip` preprocessor, and all available wind thresholds.
+- The Beryl custom track has only 34-knot radii, so it is a useful hard case.
+
+## What happens to each 2025 feature
+
+| Feature | Plan |
+|---|---|
+| Custom, best-track and forecast loading | Changes 1, 5 and 6 |
+| Dragging position and radii, parameter sliders | Change 5 |
+| Saffir-Simpson and Australian scales, unit switch, basemaps, keyboard shortcuts | Change 5 |
+| Automatic pressure when wind is edited | Change 5, off unless chosen |
+| Map screenshot, saved view | Change 5 |
+| Shapefile, GeoJSON and KML layers | Change 7 |
+| GeoPackage layers | Dropped: the library was never loaded, so it never worked |
+| Isochrone rings, hours 1 to 6 | Undecided: they assume the present speed in any forward direction |

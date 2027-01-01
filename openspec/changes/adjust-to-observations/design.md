@@ -130,9 +130,53 @@ What it shows:
 - In that case a plain fit claims 4.2 times less error than it has. Weighing stations and
   counting fewer independent readings reduces this to 1.8. It is still overconfident.
 - With 3 stations and one of them bad, the radius of maximum winds got worse: 43
-  percent, against 37 before adjustment for those draws. The check on omitted stations has to catch this, and has not been tested yet.
+  percent, against 37 before adjustment for those draws. The check on omitted stations has to catch this.
 
-This is not evidence of skill on a real storm. No real observations were used.
+This is not evidence of skill on a real storm. The next section is a first step.
+
+## Evidence from Hurricane Dorian
+
+Dorian passed five buoys between 15:00 on 5 September and 13:00 on 6 September 2019. The
+official track was compared with them, and then refitted five times, each time without one
+buoy. Scripts are `experiment/fit.py` and `experiment/more.py`, data are in
+`data/observations/`, and the settings are the starting values above.
+
+Root mean square error at the buoy that was left out:
+
+| Buoy left out | Pressure, hPa | Wind, m/s |
+|---|---|---|
+| 41004, first on the path | 4.8 to 2.8 | 5.9 to **7.2** |
+| 41013 | 6.0 to 1.9 | 6.1 to 4.0 |
+| 41037 | 5.1 to 1.3 | 6.4 to 3.4 |
+| 41064 | 4.4 to 1.3 | 7.7 to 4.1 |
+| 41025, last on the path | 3.2 to 3.0 | 7.2 to 4.7 |
+| **All** | **4.8 to 2.2** | **6.7 to 4.9** |
+
+When errors were added to the track on purpose, the same buoys brought its position from
+29 km to 9 km of the official one, and its central pressure from 6.2 to 1.7 hPa.
+
+What it shows:
+
+- The method works on real readings between buoys. Beyond the first and last buoy it helps
+  little, and at 41004 the wind got worse. The check on omitted stations caught this.
+- **The fit lowers the maximum wind by about 20 knots**, from 90 to 70 at 00:00 on
+  6 September. This is not a better estimate of intensity. In this vortex the maximum wind
+  also sets how sharply pressure falls toward the centre. Dorian was broad, so the fit
+  lowers the wind until the shape parameter reaches ADCIRC's lower limit of 1.
+- With the wind held at the official value, there is no gain: 5.3 hPa and 7.8 m/s.
+- The strongest buoy winds, as 1-minute winds at 10 m, were 53 to 72 knots. That is nearer
+  the fitted wind than the official one. But buoys can read low in high seas, and may have
+  missed the strongest part.
+
+Limits: one storm, one setting of expected errors, one assumed sensor height. The official
+track had probably used these buoys already, so this is a test of the vortex and the fit
+more than of the track.
+
+### Consequence for the design
+
+An adjusted maximum wind SHALL be labeled as the value that suits this vortex, not as the
+storm's intensity, and shown beside the original. Whether to apply it by default is for the
+user to decide, because it lowers the wind stress that drives surge.
 
 ## Risks / Trade-offs
 

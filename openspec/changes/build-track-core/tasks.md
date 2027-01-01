@@ -5,7 +5,7 @@
 - [x] 1.1 Move the 2025 scripts, page, styles and package file to `legacy/` in one commit, and verify the page still opens from there and `git log --follow legacy/app.js` shows its history
 - [x] 1.2 Add TypeScript in strict mode and Node's test runner, and verify type checking and a first test run both pass
 - [x] 1.3 Add a check that `src/core` imports no browser, map or Electron module, and verify it fails on a deliberate bad import
-- [ ] 1.4 Run type checks and tests on every push, and verify a run passes
+- [x] 1.4 Run type checks and tests on every push, and verify a run passes
 - [x] 1.5 Update the README with the new purpose and a notice of the known export errors, and verify each error in `proposal.md` is listed
 
 ## 2. Independent reference values

@@ -35,6 +35,9 @@ Errors confirmed by running the 2025 code on the files in `data/`:
 - **BREAKING**: a file holding two different values for one quantity is refused. Edited
   files exported by the 2025 version are of this kind.
 
+- **BREAKING**: files that the 2025 version exported from best tracks or forecasts are
+  refused, because their radius of maximum winds is a gust.
+
 There is no new interface and no ADCIRC export in this change. Those are changes 3 and 2
 in `openspec/roadmap.md`.
 
@@ -54,7 +57,7 @@ None. The project has no specs yet.
 
 ## Impact
 
-- New code in `src/core/` and tests in `tests/`. New TypeScript and Vitest setup.
+- New code in `src/core/` and tests in `tests/`. New TypeScript setup.
 - Existing scripts, page and styles move to `legacy/`. The `data/` files stay in place.
 - Results already exported from best tracks by the 2025 version carry gusts in the radius
   of maximum winds column. Any model run that used them should be checked.

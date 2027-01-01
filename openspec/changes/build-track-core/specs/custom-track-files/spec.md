@@ -34,7 +34,18 @@ When two columns describe one quantity with different values, the system SHALL r
 #### Scenario: Edited file exported by the 2025 application
 - **WHEN** a file has 74.59 in `maximum_sustained_wind_mps` and 50 in `wind_speed` in the same row
 - **THEN** the file is refused and both columns are named
-- **AND** choosing `wind_speed` loads the edited value of 50 m/s
+- **AND** choosing `wind_speed` loads 50 m/s as an edit of the original 74.59 m/s
+
+#### Scenario: File written after a column was chosen
+- **WHEN** that track is written and read again
+- **THEN** both columns hold 50 in that row, and no choice is needed
+
+### Requirement: Faulty 2025 exports are refused
+The 2025 application wrote gusts in the radius of maximum winds column when it exported a best track or forecast. The system SHALL recognize such a file, refuse it, and tell the user to load the original best-track file.
+
+#### Scenario: Best track exported by the 2025 application
+- **WHEN** a file has the columns `storm_id`, `model`, `datetime` and `forecast_hour`, and values in `radius_of_maximum_winds_m`
+- **THEN** the file is refused, and the message says that gusts were written as the radius of maximum winds
 
 ### Requirement: Every row has a valid time
 The system SHALL read times in Coordinated Universal Time from either a date-time column or separate year, month, day, hour and minute columns. A file without times SHALL be refused.
@@ -42,6 +53,10 @@ The system SHALL read times in Coordinated Universal Time from either a date-tim
 #### Scenario: No time columns
 - **WHEN** a file has positions but no time columns
 - **THEN** the file is refused with a message that times are required
+
+#### Scenario: Repeated time
+- **WHEN** two rows have the same time
+- **THEN** the file is refused and both lines are named
 
 #### Scenario: Two time sources disagree
 - **WHEN** a row's date-time column says 03:00 and its hour column says 6
@@ -54,6 +69,10 @@ Writing a track that came from a custom file SHALL use that file's columns, orde
 - **WHEN** one Beryl wind is changed from 74.59 to 50 m/s, and the track is written and read again
 - **THEN** that wind is 50 m/s, and the file has the same 18 columns as the original
 - **AND** every other value has its original text
+
+#### Scenario: File that counts longitude to 360
+- **WHEN** a file gives longitudes near 280 and one fix is moved to -81 degrees
+- **THEN** that row is written with a longitude of 279
 
 ### Requirement: Best tracks can be written as custom files
 Writing a best track or forecast as a custom file SHALL give one row per time, with columns for the radii of each threshold present in the track. Missing values SHALL be blank.

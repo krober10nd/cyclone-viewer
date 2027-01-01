@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.core.json",
+  "compilerOptions": { "types": ["node"], "noUncheckedIndexedAccess": false },
+  "include": ["src", "tests"]
+}

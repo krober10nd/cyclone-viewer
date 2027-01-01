@@ -1,0 +1,19 @@
+{
+  "name": "cyclone-viewer",
+  "version": "2.0.0-alpha.1",
+  "private": true,
+  "description": "Prepares tropical cyclone tracks for storm surge modeling",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "exports": "./src/core/index.ts",
+  "scripts": {
+    "check": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "legacy": "cd legacy && npm install && npm start"
+  },
+  "devDependencies": {
+    "@types/node": ">=22",
+    "typescript": ">=5.8"
+  }
+}

@@ -5,9 +5,9 @@ adjusted `fort.22` first. The generalized vortex then reuses every part.
 
 | Order | Change | Result | State |
 |---|---|---|---|
-| 1 | `build-track-core` | Tested library that reads, checks, edits and writes tracks without loss | Ready for approval |
+| 1 | `build-track-core` | Tested library that reads, checks, edits and writes tracks without loss | Built, in review |
 | 2 | `export-symmetric-forcing` | ADCIRC `fort.22` for the symmetric vortex, plus a command line to inspect, check and convert tracks | Planned |
-| 3 | `adjust-to-observations` | Track corrected toward observations, with uncertainty, for the symmetric vortex | Proposal and design drafted |
+| 3 | `adjust-to-observations` | Track corrected toward gauge wind and pressure, then satellite winds, with uncertainty, for the symmetric vortex | Proposal and design drafted |
 | 4 | `support-generalized-holland` | Export, wind calculation and adjustment for the Generalized Asymmetric Holland Model | Planned |
 | 5 | `build-map-editor` | New map editor: view, select, drag, undo, and compare with the original and with observations | Planned |
 | 6 | `browse-forecasts` | Forecast files by start time and model, including ensembles | Planned |

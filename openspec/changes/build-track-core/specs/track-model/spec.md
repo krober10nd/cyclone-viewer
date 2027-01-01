@@ -29,6 +29,10 @@ The system SHALL represent a value that was not given as missing. It SHALL keep 
 - **WHEN** a fix has 64-knot radii of 0, 20, 20 and 0 nautical miles
 - **THEN** the northeast and northwest radii are zero, and the southeast and southwest radii are 37040 m
 
+#### Scenario: Quadrant left blank
+- **WHEN** a 34-knot row has radii of 60, blank, 40 and 50 nautical miles
+- **THEN** the southeast radius is missing, and the other three are kept
+
 #### Scenario: Threshold with no radii
 - **WHEN** all four radii of a threshold are 0 or blank
 - **THEN** the fix holds no radii for that threshold

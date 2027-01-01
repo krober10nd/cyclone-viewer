@@ -1,0 +1,32 @@
+{
+ "bal142024.dat.txt": {
+  "rows": 62,
+  "no_position": 0,
+  "tracks": 1,
+  "fixes": 28,
+  "radii_rows": {
+   "34": 21,
+   "50": 18,
+   "64": 16
+  }
+ },
+ "bal012024.dat.txt": {
+  "rows": 18,
+  "no_position": 0,
+  "tracks": 1,
+  "fixes": 18,
+  "radii_rows": {
+   "34": 12
+  }
+ },
+ "aal162004.dat": {
+  "rows": 8712,
+  "no_position": 323,
+  "tracks": 765,
+  "fixes": 8329,
+  "radii_rows": {
+   "34": 698,
+   "50": 22
+  }
+ }
+}

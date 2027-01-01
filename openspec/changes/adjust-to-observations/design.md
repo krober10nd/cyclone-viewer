@@ -60,8 +60,8 @@ three-dimensional variational method with time as one of the dimensions.
 | Radius of maximum winds | 35 percent |
 | Correlation time | 12 hours |
 
-These are placeholders for your judgment, not published values. They should depend on
-whether the track is a best track or a forecast, and on lead time.
+These are agreed starting guesses, not published values. They are settings. Later they
+should depend on whether the track is a best track or a forecast, and on lead time.
 
 ### Weigh whole stations, not single readings
 
@@ -73,6 +73,21 @@ pressure separately, and the fit is repeated until the factors settle.
 
 Hourly readings at one station are not independent when the vortex shape is wrong, so they
 count as fewer. The test below used 6 readings per independent one.
+
+### Satellite winds come second, as areas and not points
+
+- A satellite value is an average over an area of several kilometres or more. The vortex is
+  averaged over the same area before the two are compared. Near the radius of maximum
+  winds this matters: Milton's was 9 km at its strongest.
+- Neighboring values share errors, so a whole pass is weighed as a group, as a station is.
+- Many sensors lose accuracy in very strong wind or heavy rain. Values outside a sensor's
+  stated range are left out, not given a low weight, because their errors lean one way.
+- Satellites give no surface pressure, so they inform position, wind and size. Pressure
+  still comes from gauges.
+- A pass is a single moment. The assumed smoothness in time carries it to nearby fixes.
+
+Which products to read, and their stated ranges, is to be settled from their
+documentation when this step is specified.
 
 ### Check on stations that were left out
 

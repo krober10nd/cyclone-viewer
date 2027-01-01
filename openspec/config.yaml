@@ -28,7 +28,7 @@ context: |
   - A missing value is never stored as zero, and a real zero is never treated as missing.
 
   Technology
-  - TypeScript in strict mode, Node.js 22 or newer, Vitest for tests.
+  - TypeScript in strict mode, Node.js 22.18 or newer, and Node's own test runner.
   - src/core has no dependency on a browser, a map library or Electron.
   - The 2025 application is kept in legacy/ for reference until the new editor replaces
     it. Do not copy code from it without a test: several of its readers are wrong.

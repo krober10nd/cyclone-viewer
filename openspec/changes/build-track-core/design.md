@@ -38,6 +38,12 @@ The library is written new in `src/core/`. The 2025 application moves to `legacy
 - *Python core*: it would share code with OceanMeshStudio, but the map editor needs the
   same logic in the browser, and two implementations would drift apart.
 
+### Node's own test runner instead of Vitest
+
+Node 22 runs TypeScript and tests without added packages. The library then has no runtime
+dependency and only two development ones, for type checking. The map editor can still use
+Vite, and can add Vitest if browser tests need it.
+
 ### Keep the source row beside the parsed values
 
 Each fix keeps its original rows, line numbers and field positions. An unedited row is

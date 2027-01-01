@@ -9,8 +9,9 @@ record of how well the result is known.
 
 ## What Changes
 
-- Read observations of wind and pressure at fixed stations, with their height, averaging
+- Read observations of wind and pressure at gauge stations, with their height, averaging
   period and expected error.
+- As a second step, read satellite surface winds.
 - Calculate the wind and pressure that ADCIRC's symmetric vortex gives at each station,
   so that the track is fitted with the same formula that will drive the surge model.
 - Compare a track with observations before changing anything.
@@ -27,8 +28,8 @@ Adjustment is never automatic, and the original track is always kept.
 
 ### New Capabilities
 
-- `observation-files`: reading station observations and bringing them to a common height,
-  averaging period and exposure
+- `observation-files`: reading gauge and satellite observations and bringing them to a
+  common height, averaging period and exposure
 - `symmetric-vortex`: wind and pressure at any point and time, matching ADCIRC
 - `observation-adjustment`: fitting a track to observations and reporting confidence
 
@@ -43,8 +44,15 @@ None. `track-model` already allows for calculated edits with an uncertainty.
 - The generalized vortex adds wind radii as adjustable values in change 4.
 - Water levels are outside this change. See the design.
 
-## Needs a decision before specs are written
+## Order of work
 
-Which observations come first. This draft assumes wind and pressure at fixed stations.
-Aircraft data would add the height and movement of the sensor, and water levels would
-need a surge model inside the adjustment.
+Decided on 1 January 2027: gauges first, then satellites, starting from the error guesses
+in the design.
+
+1. **Gauges.** Wind and pressure measured at gauge stations. Each has a fixed position,
+   and many give both values.
+2. **Satellites.** Surface winds over the sea, where there are few stations. These need
+   more care, described in the design.
+
+Water levels measured at the same gauges are a later change, because they need surge model
+runs inside the fit. They can still be used to check the result.

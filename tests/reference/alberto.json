@@ -1,0 +1,146 @@
+[
+ {
+  "time": "2024-06-16T12:00:00.000Z",
+  "latitude": 17.8,
+  "longitude": -89.1,
+  "wind_kt": 25.0,
+  "pressure_hpa": 1006.0,
+  "rmw_nm": 175.0
+ },
+ {
+  "time": "2024-06-16T18:00:00.000Z",
+  "latitude": 18.2,
+  "longitude": -89.9,
+  "wind_kt": 25.0,
+  "pressure_hpa": 1006.0,
+  "rmw_nm": 175.0
+ },
+ {
+  "time": "2024-06-17T00:00:00.000Z",
+  "latitude": 18.6,
+  "longitude": -90.7,
+  "wind_kt": 30.0,
+  "pressure_hpa": 1005.0,
+  "rmw_nm": 150.0
+ },
+ {
+  "time": "2024-06-17T06:00:00.000Z",
+  "latitude": 19.0,
+  "longitude": -91.6,
+  "wind_kt": 30.0,
+  "pressure_hpa": 1005.0,
+  "rmw_nm": 150.0
+ },
+ {
+  "time": "2024-06-17T12:00:00.000Z",
+  "latitude": 19.4,
+  "longitude": -92.5,
+  "wind_kt": 30.0,
+  "pressure_hpa": 1004.0,
+  "rmw_nm": 150.0
+ },
+ {
+  "time": "2024-06-17T18:00:00.000Z",
+  "latitude": 19.9,
+  "longitude": -92.9,
+  "wind_kt": 35.0,
+  "pressure_hpa": 1001.0,
+  "rmw_nm": 200.0
+ },
+ {
+  "time": "2024-06-18T00:00:00.000Z",
+  "latitude": 20.5,
+  "longitude": -93.0,
+  "wind_kt": 35.0,
+  "pressure_hpa": 999.0,
+  "rmw_nm": 200.0
+ },
+ {
+  "time": "2024-06-18T06:00:00.000Z",
+  "latitude": 21.0,
+  "longitude": -93.0,
+  "wind_kt": 35.0,
+  "pressure_hpa": 999.0,
+  "rmw_nm": 200.0
+ },
+ {
+  "time": "2024-06-18T12:00:00.000Z",
+  "latitude": 21.6,
+  "longitude": -92.7,
+  "wind_kt": 35.0,
+  "pressure_hpa": 999.0,
+  "rmw_nm": 200.0
+ },
+ {
+  "time": "2024-06-18T18:00:00.000Z",
+  "latitude": 22.0,
+  "longitude": -92.6,
+  "wind_kt": 35.0,
+  "pressure_hpa": 999.0,
+  "rmw_nm": 350.0
+ },
+ {
+  "time": "2024-06-19T00:00:00.000Z",
+  "latitude": 22.4,
+  "longitude": -92.8,
+  "wind_kt": 35.0,
+  "pressure_hpa": 999.0,
+  "rmw_nm": 350.0
+ },
+ {
+  "time": "2024-06-19T06:00:00.000Z",
+  "latitude": 22.5,
+  "longitude": -93.5,
+  "wind_kt": 35.0,
+  "pressure_hpa": 998.0,
+  "rmw_nm": 350.0
+ },
+ {
+  "time": "2024-06-19T12:00:00.000Z",
+  "latitude": 22.2,
+  "longitude": -94.1,
+  "wind_kt": 35.0,
+  "pressure_hpa": 995.0,
+  "rmw_nm": 300.0
+ },
+ {
+  "time": "2024-06-19T18:00:00.000Z",
+  "latitude": 21.8,
+  "longitude": -94.7,
+  "wind_kt": 35.0,
+  "pressure_hpa": 995.0,
+  "rmw_nm": 300.0
+ },
+ {
+  "time": "2024-06-20T00:00:00.000Z",
+  "latitude": 21.5,
+  "longitude": -95.5,
+  "wind_kt": 45.0,
+  "pressure_hpa": 993.0,
+  "rmw_nm": 60.0
+ },
+ {
+  "time": "2024-06-20T06:00:00.000Z",
+  "latitude": 22.0,
+  "longitude": -96.6,
+  "wind_kt": 45.0,
+  "pressure_hpa": 993.0,
+  "rmw_nm": 60.0
+ },
+ {
+  "time": "2024-06-20T12:00:00.000Z",
+  "latitude": 22.3,
+  "longitude": -98.6,
+  "wind_kt": 35.0,
+  "pressure_hpa": 998.0,
+  "rmw_nm": 60.0
+ },
+ {
+  "time": "2024-06-20T18:00:00.000Z",
+  "latitude": 22.3,
+  "longitude": -100.9,
+  "wind_kt": 25.0,
+  "pressure_hpa": 1000.0,
+  "rmw_nm": 60.0
+ }
+]

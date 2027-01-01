@@ -33,6 +33,15 @@ context: |
   - The 2025 application is kept in legacy/ for reference until the new editor replaces
     it. Do not copy code from it without a test: several of its readers are wrong.
 
+  Dependencies
+  - No runtime packages. Two development packages, both for type checking, with exact
+    versions. A test enforces this.
+  - The map editor may add one runtime package, a map library that itself has no
+    dependencies. Anything more needs a reason in the change's design, with the cost of
+    writing it instead.
+  - Prefer what Node and browsers already provide: test runner, argument parser, XML
+    parser, decompression, canvas export.
+
   Reference data
   - data/bal142024.dat.txt  Milton 2024 best track: 62 rows, 28 times, 3 thresholds
   - data/bal012024.dat.txt  Alberto 2024 best track: 18 rows, 18 times
@@ -43,6 +52,7 @@ rules:
   proposal:
     - Say how the change serves surge-model preparation
     - List anything users of the 2025 application would lose
+    - List every package added, or say that there are none
   specs:
     - State units in every scenario that contains a number
     - Use values from the reference data where possible, and say which file they are from

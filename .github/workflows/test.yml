@@ -12,6 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The tests need no packages, so they run before any are installed.
+      - run: npm test
       - run: npm install
       - run: npm run check
-      - run: npm test

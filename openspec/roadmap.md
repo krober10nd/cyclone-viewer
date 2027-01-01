@@ -12,7 +12,7 @@ adjusted `fort.22` first. The generalized vortex then reuses every part.
 | 5 | `build-map-editor` | New map editor: view, select, drag, undo, time slider, and compare with the original and with observations | Planned |
 | 6 | `browse-forecasts` | Forecast files by start time and model, including ensembles | Planned |
 | 7 | `add-reference-layers` | Shapefile, GeoJSON and KML overlays with time-matched points | Planned |
-| 8 | `package-desktop` | Offline desktop application; `legacy/` is removed | Planned |
+| 8 | `work-offline` | One folder that opens in a browser with no network and nothing to install; `legacy/` is removed | Planned |
 
 Later candidates: families of perturbed tracks drawn from the adjustment's uncertainty,
 and adjustment to water levels using surge model runs.
@@ -46,6 +46,23 @@ Source: `src/nws08.F90` at commit 452678a (10 December 2026).
 - In that branch it restarts from the beginning at the end. Whether to loop or stop is to
   be settled when the editor is specified.
 
+## Dependencies
+
+The 2025 application declared three packages and loaded five libraries from the web. The
+`refactor` branch declared eight, which installed 441. The aim is one.
+
+| Was | Used for | Now or planned |
+|---|---|---|
+| Electron, electron-packager | Desktop window | Removed. The page opens in any browser |
+| Vite and its helpers (`refactor`) | Building and serving | Not needed. The TypeScript compiler already writes browser modules |
+| PapaParse | Comma-separated files | Replaced by the library's own reader |
+| shpjs | Shapefiles | Change 7: a small reader for points, lines and polygons |
+| html2canvas, easyPrint | Map screenshot | Change 5: the browser's own canvas export |
+| Leaflet | Map | Change 5: the one package to keep, unless drawing the map directly proves simple |
+
+Without Electron, saving works as a download, or directly to a chosen file in browsers
+that allow it. If a real desktop window is needed later, it can wrap the same folder.
+
 ## What happens to each 2025 feature
 
 | Feature | Plan |
@@ -57,5 +74,6 @@ Source: `src/nws08.F90` at commit 452678a (10 December 2026).
 | Map screenshot, saved view | Change 5 |
 | Time slider from the `refactor` branch | Changes 5 and 6 |
 | Shapefile, GeoJSON and KML layers | Change 7 |
+| Desktop window | Dropped for a page that works offline, change 8 |
 | GeoPackage layers | Dropped: the library was never loaded, so it never worked |
 | Isochrone rings, hours 1 to 6 | Undecided: they assume the present speed in any forward direction |

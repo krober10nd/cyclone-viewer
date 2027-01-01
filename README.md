@@ -11,7 +11,8 @@ Adjustment to observations and a new map editor come next, in the order given in
 
 ## Known errors in the 2025 application
 
-The original application is in `legacy/` for reference. Do not use its exports in a model:
+The original application is in `legacy/` for reference. To see it, open `legacy/index.html`
+in a browser with a network connection. Do not use its exports in a model:
 
 - From best tracks and forecasts, it reads gusts as the radius of maximum winds. Exported
   files carry this error.
@@ -93,9 +94,9 @@ writeFileSync('milton-edited.dat', text);
 ## Development
 
 ```
-npm install     # only for type checking
-npm run check   # types
 npm test        # needs no installed packages
+npm install     # two packages, only for type checking
+npm run check   # types
 ```
 
 Expected values in `tests/reference/` come from

@@ -5,8 +5,9 @@ custom track, check it, edit it, and export forcing for the Advanced Circulation
 (ADCIRC).
 
 The project is being rebuilt. So far there is a tested library for reading, checking,
-editing and writing tracks. The ADCIRC export, adjustment to observations and a new map
-editor come next, in the order given in [the roadmap](openspec/roadmap.md).
+editing and writing tracks, an export for ADCIRC's symmetric vortex, and a command line.
+Adjustment to observations and a new map editor come next, in the order given in
+[the roadmap](openspec/roadmap.md).
 
 ## Known errors in the 2025 application
 
@@ -25,9 +26,43 @@ The original application is in `legacy/` for reference. Do not use its exports i
 The new library refuses files with the first fault, and asks which column to use for
 files with the fourth.
 
-## Using the library
+## Using the command line
 
 Needs Node.js 22.18 or newer. It has no other dependencies.
+
+Show what a file holds:
+
+```
+node src/cli/cyclone.ts inspect data/bal142024.dat.txt
+```
+
+Look for faults that matter to a surge model:
+
+```
+node src/cli/cyclone.ts check data/bal142024.dat.txt --vortex symmetric
+```
+
+Write `fort.22` for ADCIRC's symmetric vortex (NWS 8), for a stated run period:
+
+```
+node src/cli/cyclone.ts export data/bal142024.dat.txt --start 2024-10-05T00:00 --end 2024-10-10T12:00 --out fort.22
+```
+
+This also prints the wind line and run length for `fort.15`. A track that ADCIRC would
+stop on or misread is refused, with the longest period that can be exported.
+[Surge forcing](docs/surge-forcing.md) gives the rules. **The export has not yet been tried
+in ADCIRC itself.**
+
+Convert between formats:
+
+```
+node src/cli/cyclone.ts convert data/beryl_processed_v2.csv --to best-track --basin AL --number 2 --out beryl.dat
+node src/cli/cyclone.ts convert data/bal142024.dat.txt --to custom --out milton.csv
+```
+
+`node src/cli/cyclone.ts --help` lists every option.
+
+## Using the library
 
 ```ts
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -53,6 +88,7 @@ writeFileSync('milton-edited.dat', text);
 
 - [File formats](docs/file-formats.md): fields, column names, units, zeros and blanks
 - [Track checks](docs/checks.md): what is checked, and why
+- [Surge forcing](docs/surge-forcing.md): what the ADCIRC export does, and what ADCIRC ignores
 
 ## Development
 

@@ -6,10 +6,10 @@ adjusted `fort.22` first. The generalized vortex then reuses every part.
 | Order | Change | Result | State |
 |---|---|---|---|
 | 1 | `build-track-core` | Tested library that reads, checks, edits and writes tracks without loss | Built, in review |
-| 2 | `export-symmetric-forcing` | ADCIRC `fort.22` for the symmetric vortex, plus a command line to inspect, check and convert tracks | Planned |
+| 2 | `export-symmetric-forcing` | ADCIRC `fort.22` for the symmetric vortex, plus a command line to inspect, check and convert tracks | Built, in review. Still to be tried in ADCIRC |
 | 3 | `adjust-to-observations` | Track corrected toward gauge wind and pressure, then satellite winds, with uncertainty, for the symmetric vortex | Proposal and design drafted |
 | 4 | `support-generalized-holland` | Export, wind calculation and adjustment for the Generalized Asymmetric Holland Model | Planned |
-| 5 | `build-map-editor` | New map editor: view, select, drag, undo, and compare with the original and with observations | Planned |
+| 5 | `build-map-editor` | New map editor: view, select, drag, undo, time slider, and compare with the original and with observations | Planned |
 | 6 | `browse-forecasts` | Forecast files by start time and model, including ensembles | Planned |
 | 7 | `add-reference-layers` | Shapefile, GeoJSON and KML overlays with time-matched points | Planned |
 | 8 | `package-desktop` | Offline desktop application; `legacy/` is removed | Planned |
@@ -37,6 +37,15 @@ Source: `src/nws08.F90` at commit 452678a (10 December 2026).
   `aswip` preprocessor, and all available wind thresholds.
 - The Beryl custom track has only 34-knot radii, so it is a useful hard case.
 
+## Notes for change 5
+
+- **Time slider**, taken over from the November 2025 `refactor` branch: play, pause, a
+  position slider and speeds of 0.5, 1, 2 and 4. There it steps through the forecast hours
+  of a forecast file. Here it also steps through the valid times of a single track, and
+  change 6 uses it for whole forecast files.
+- In that branch it restarts from the beginning at the end. Whether to loop or stop is to
+  be settled when the editor is specified.
+
 ## What happens to each 2025 feature
 
 | Feature | Plan |
@@ -46,6 +55,7 @@ Source: `src/nws08.F90` at commit 452678a (10 December 2026).
 | Saffir-Simpson and Australian scales, unit switch, basemaps, keyboard shortcuts | Change 5 |
 | Automatic pressure when wind is edited | Change 5, off unless chosen |
 | Map screenshot, saved view | Change 5 |
+| Time slider from the `refactor` branch | Changes 5 and 6 |
 | Shapefile, GeoJSON and KML layers | Change 7 |
 | GeoPackage layers | Dropped: the library was never loaded, so it never worked |
 | Isochrone rings, hours 1 to 6 | Undecided: they assume the present speed in any forward direction |

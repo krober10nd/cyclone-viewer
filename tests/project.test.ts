@@ -23,13 +23,17 @@ test('that check notices a bad import', () => {
 });
 
 test('every scenario in the specs has a test of the same name', () => {
-  // Before the change is archived its specs are under changes/, and afterwards under specs/.
-  const active = 'openspec/changes/build-track-core/specs';
-  const base = existsSync(root + active) ? active : 'openspec/specs';
-  const capabilities = [
-    'track-model', 'best-track-files', 'custom-track-files', 'wind-radii-geometry', 'track-validation',
-  ];
-  for (const capability of capabilities) {
+  // Before a change is archived its specs are under changes/, and afterwards under specs/.
+  const built = {
+    'build-track-core': [
+      'track-model', 'best-track-files', 'custom-track-files', 'wind-radii-geometry', 'track-validation',
+    ],
+    'export-symmetric-forcing': ['symmetric-forcing', 'command-line'],
+  };
+  const capabilities = Object.entries(built).flatMap(([change, names]) => names.map((name) => [change, name] as const));
+  for (const [change, capability] of capabilities) {
+    const active = `openspec/changes/${change}/specs`;
+    const base = existsSync(root + active) ? active : 'openspec/specs';
     const scenarios = [...read(`${base}/${capability}/spec.md`).matchAll(/^#### Scenario: (.+)$/gm)].map((m) => m[1]!);
     const tests = new Set(
       [...read(`tests/${capability}.test.ts`).matchAll(/^test\((['"])(.+?)\1,/gm)].map((m) => m[2]!),

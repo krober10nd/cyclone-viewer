@@ -172,6 +172,23 @@ export function allValues(track: Track): Values[] {
   return all;
 }
 
+/**
+ * A track of some of the fixes, in the order given, with their edits. The source is left out,
+ * because only the reader of a format knows how to divide it.
+ */
+export function selectFixes(track: Track, fixIndexes: readonly number[]): Track<null> {
+  const position = new Map(fixIndexes.map((old, now) => [old, now]));
+  return {
+    ...track,
+    source: null,
+    fixes: fixIndexes.map((i) => fixAt(track, i)),
+    edits: track.edits.flatMap((edit) => {
+      const fixIndex = position.get(edit.fixIndex);
+      return fixIndex === undefined ? [] : [{ ...edit, fixIndex }];
+    }),
+  };
+}
+
 export function radiiOf(values: Values, threshold: Threshold): QuadrantRadii | null {
   const radii = QUADRANTS.map((q) => values[radiusQuantity(threshold, q)]);
   return radii.every((r) => r === null) ? null : (radii as unknown as QuadrantRadii);

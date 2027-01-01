@@ -3,9 +3,10 @@
   python scripts/make_reference.py /path/to/OceanMeshStudio
 
 Times, positions, winds, pressures and radii of maximum winds come from OceanMeshStudio's
-read_best_track. Counts come from splitting lines at commas. Needs numpy.
+read_best_track, and the sample fort.22 from its write_fort22_track. Counts come from splitting lines at commas. Needs numpy.
 """
 import collections
+import datetime as dt
 import importlib.util
 import json
 import math
@@ -51,5 +52,7 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for name, file in (("milton", "bal142024.dat.txt"), ("alberto", "bal012024.dat.txt")):
         (OUT / f"{name}.json").write_text(json.dumps(track_reference(wind, DATA / file), indent=1) + "\n")
+    period = dt.datetime(2024, 10, 5, 6), dt.datetime(2024, 10, 10, 12)
+    wind.write_fort22_track(OUT / "milton-fort22.txt", wind.read_best_track(DATA / "bal142024.dat.txt"), *period, overwrite=True)
     files = ("bal142024.dat.txt", "bal012024.dat.txt", "aal162004.dat")
     (OUT / "counts.json").write_text(json.dumps({f: counts(DATA / f) for f in files}, indent=1) + "\n")

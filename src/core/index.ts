@@ -7,5 +7,7 @@ export * from './best-track/read.ts';
 export * from './best-track/write.ts';
 export * from './custom/read.ts';
 export * from './custom/write.ts';
-export { acceptedNames, COLUMN_NAMES } from './custom/columns.ts';
+export * from './adcirc/read-symmetric.ts';
+export * from './adcirc/symmetric.ts';
+export { acceptedNames, COLUMN_NAMES, knownColumn } from './custom/columns.ts';
 export { FIELDS } from './best-track/fields.ts';

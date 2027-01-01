@@ -74,20 +74,23 @@ pressure separately, and the fit is repeated until the factors settle.
 Hourly readings at one station are not independent when the vortex shape is wrong, so they
 count as fewer. The test below used 6 readings per independent one.
 
-### Satellite winds come second, as areas and not points
+### Satellite winds enter as storm fixes, not as swaths
 
-- A satellite value is an average over an area of several kilometres or more. The vortex is
-  averaged over the same area before the two are compared. Near the radius of maximum
-  winds this matters: Milton's was 9 km at its strongest.
-- Neighboring values share errors, so a whole pass is weighed as a group, as a station is.
-- Many sensors lose accuracy in very strong wind or heavy rain. Values outside a sensor's
-  stated range are left out, not given a low weight, because their errors lean one way.
-- Satellites give no surface pressure, so they inform position, wind and size. Pressure
-  still comes from gauges.
-- A pass is a single moment. The assumed smoothness in time carries it to nearby fixes.
+Decided on 1 January 2027, when satellites were brought into this change.
 
-Which products to read, and their stated ranges, is to be settled from their
-documentation when this step is specified.
+- Each pass gives wind radii by quadrant and, for radar and radiometers, the maximum wind and
+  its radius. Fix files hold these for every kind of sensor in one text format, so that one
+  reader serves all. Swath files need a large library to read, and differ by product.
+- A wind radius is compared as a wind: the strongest vortex wind along the arc at that
+  distance, against the threshold. This is smooth, and defined where the vortex never
+  reaches the threshold.
+- Sensors differ in averaging period and footprint. Both are in one table, `SENSORS`. A
+  maximum wind is used only if the storm's ring is wider than the footprint.
+- Scatterometers give 34-knot radii only, because they read low in stronger wind.
+- All passes within 3 hours are weighed, and left out, as one source.
+- Estimates from cloud patterns and temperature are not used: they do not measure wind.
+
+The cost: single wind values, and sensors without fix files, are out of reach.
 
 ### Check on stations that were left out
 
@@ -175,8 +178,23 @@ more than of the track.
 ### Consequence for the design
 
 An adjusted maximum wind SHALL be labeled as the value that suits this vortex, not as the
-storm's intensity, and shown beside the original. Whether to apply it by default is for the
-user to decide, because it lowers the wind stress that drives surge.
+storm's intensity, and shown beside the original. It is fitted unless the user asks to keep
+it, because holding it makes the result worse at omitted buoys, and because satellites are
+meant to correct intensity as well as structure.
+
+## Evidence from three storms
+
+The built library was run on Dorian (5 buoys, 3 satellite passes), Ike (3 buoys and an oil
+platform) and Helene (2 buoys, 7 satellite sources). Results are in
+`docs/adjusting-to-observations.pdf`, and `scripts/adjustment_cases.ts` and
+`experiment/recover.ts` repeat them. In short:
+
+- Supported for Dorian and Ike. Not supported for Helene, whose official track already
+  agrees with its radar passes to within 2 to 4 m/s.
+- Buoys correct position and pressure. Radar corrects maximum wind and size: for Helene, with
+  errors added on purpose, from 11 to 7 percent and from 38 to 17 percent.
+- These numbers differ a little from the first trial above, because readings more than 300 km
+  from the center are now left out.
 
 ## Risks / Trade-offs
 

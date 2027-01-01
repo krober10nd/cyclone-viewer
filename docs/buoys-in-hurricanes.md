@@ -4,14 +4,14 @@ Found on 1 January 2027 by asking the National Data Buoy Center archive for ever
 which a buoy's pressure fell to 978 hPa or less (numbers 42xxx, Gulf and Caribbean) or
 972 hPa or less (41xxx, Atlantic south of 35.5 north), from June 1979. Each row is the
 lowest pressure, with the wind at that moment. Storm names were added from the date and
-place. Only Dorian was checked against a track.
+place. Dorian, Ike and Helene were checked against a track.
 
 ## Best for testing: several buoys in one storm
 
 | Storm | Buoys | Lowest pressure at each, hPa |
 |---|---|---|
 | **Dorian 2019** | 41004, 41013, 41037, 41064, 41025 | 959, 959, 959, 959, 961 |
-| **Ike 2008** | 42001, 42361, 42047, 42035 | 960, 968, 957, 952 |
+| **Ike 2008** | 42001, 42361 (an oil platform, wind measured at 122 m), 42047, 42035 | 960, 968, 957, 952 |
 | Matthew 2016 | 42058, 41008, 41029 | 944, 958, 968 |
 | Rita 2005 | 42001, 42035 | 925, 972 |
 | Irene 2011 | 41036, 41037 | 957, 967 |

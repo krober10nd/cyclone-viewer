@@ -1,19 +1,30 @@
 # Observations for testing
 
+Copied by hand on 1 January 2027 from what the servers displayed, because files could not be
+downloaded directly. Replace them with direct downloads when possible.
+
 | File | Content | Source |
 |---|---|---|
-| `dorian-2019-buoys.csv` | Hourly readings of 5 buoys, 5 September 06:00 to 6 September 21:00, 2019 | National Data Buoy Center, through the [CoastWatch data server](https://coastwatch.pfeg.noaa.gov/erddap/info/cwwcNDBCMet/index.html), dataset `cwwcNDBCMet` |
-| `dorian-2019-track.csv` | Best track, 5 September 00:00 to 7 September 00:00, 2019 | National Hurricane Center best track, from the [University Corporation for Atmospheric Research copy](https://hurricanes.ral.ucar.edu/repository/data/bdecks_open/2019/) |
+| `dorian-2019-buoys.csv` | 5 buoys, hourly, 5 to 6 September 2019 | [1] |
+| `ike-2008-buoys.csv` | 3 buoys and an oil platform, hourly, 11 to 13 September 2008 | [1] |
+| `helene-2024-buoys.csv` | 2 buoys, hourly, 24 to 27 September 2024 | [1] |
+| `dorian-2019-track.csv` | Best track | [2] |
+| `ike-2008-track.csv` | Best track | [3] |
+| `helene-2024-track.dat` | Best track, without the rows between synoptic hours at landfall | [2] |
+| `dorian-2019-fixes.dat`, `helene-2024-fixes.dat` | Satellite fixes, first 32 fields | Radar [4], others [2] |
 
-Both were copied by hand on 1 January 2027 from what those servers displayed, because files
-could not be downloaded directly. Replace them with direct downloads when possible. The
-track has no wind radii, and leaves out the landfall row at 12:30 on 6 September.
+1. National Data Buoy Center, through the [CoastWatch data server](https://coastwatch.pfeg.noaa.gov/erddap/info/cwwcNDBCMet/index.html), dataset `cwwcNDBCMet`
+2. [University Corporation for Atmospheric Research](https://hurricanes.ral.ucar.edu/repository/data/), copies of National Hurricane Center files
+3. [International Best Track Archive](https://ncics.org/ibtracs/index.php?name=v04r01-2008245N17323), version 4.01
+4. [Center for Satellite Applications and Research](https://www.star.nesdis.noaa.gov/socd/mecb/sar/sarwinds_tropical.php), synthetic aperture radar winds
 
-- Winds are as measured: 8-minute averages at the sensor, not adjusted to 10 m. The buoy
-  center gives about 5 m for 3-metre buoys. The heights of 41037 and 41064, which other
-  institutions run, were not found.
-- Blank means not given. 41037 has no pressure from 06:08 to 20:08 on 6 September.
-- 41037 repeats its wind exactly at 04:08 and 05:08 on 6 September while the pressure
-  changes. The second is probably a stuck reading, and the trial leaves it out.
+- Buoy winds are 8-minute averages as measured, not adjusted to 10 m.
+- **`anemometer_height_m` is assumed for every buoy**: 5 m, and 10 m for 42001. The 122 m of
+  the platform 42361 is from the National Hurricane Center's report on Ike.
+- 42047 reports every half hour. Only the readings on the hour are here.
+- Fix files hold every satellite row with wind radii in the period, used or not. Rows of
+  other kinds were left out.
+- 41037 repeats its wind at 04:08 and 05:08 on 6 September 2019. It is kept here, and the
+  library leaves the second out.
 - The data server gives one position for each station, which may not be its position in an
   earlier year.

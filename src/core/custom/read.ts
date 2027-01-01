@@ -341,7 +341,7 @@ function timeReader(
 }
 
 /** Accepts "2024-06-26 03:00[:00]" with a space or T, and an optional Z or +00:00. */
-function parseDateTime(text: string): number | null {
+export function parseDateTime(text: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.0+)?)?(?:Z|\+00:?00)?$/.exec(text);
   return m ? utc(m.slice(1).map((v) => Number(v ?? 0))) : null;
 }

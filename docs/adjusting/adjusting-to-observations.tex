@@ -1,0 +1,219 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage{lmodern,microtype}
+\usepackage{amsmath,booktabs,tabularx,graphicx,array,enumitem,caption,xcolor,float}
+\usepackage[colorlinks=true,urlcolor=blue!55!black,linkcolor=black,citecolor=black]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=6pt}\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}\renewcommand{\arraystretch}{1.15}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\hypersetup{pdftitle={Adjusting hurricane tracks to observations}}
+\title{\vspace{-3em}\textbf{Adjusting hurricane tracks to observations}\\[4pt]\large Method and evidence, Cyclone Viewer}
+\author{}\date{\vspace{-3em}1 January 2027}
+\begin{document}\maketitle\vspace{-1.5em}
+
+\section{Summary}
+
+Cyclone Viewer can fit a hurricane track to measurements from buoys, coastal stations and satellites before the track drives a storm surge model. The result is the track that best explains the measurements \emph{when run through the surge model's own wind formula}, while staying close to the original.
+
+\begin{itemize}
+\item \textbf{Adjusted:} position, maximum wind, central pressure and radius of maximum winds, at every time in the track, each with an uncertainty.
+\item \textbf{Wind formula:} the symmetric vortex of the Advanced Circulation model (ADCIRC), meteorological option NWS~8. Our version agrees with ADCIRC's source to rounding error.
+\item \textbf{Safeguard:} each source is left out in turn and predicted from the others. If that does not improve, the track is not written unless the user insists.
+\item \textbf{Result so far:} the test supports the adjustment for Dorian (2019) and Ike (2008), and not for Helene (2024), whose official track already agrees with the satellites.
+\end{itemize}
+
+\textbf{The adjusted maximum wind is not an estimate of intensity.} It is the value that makes this vortex match the measurements. For Dorian it is about 20~knots below the official value. A lower wind also lowers the modeled surge, so compare water levels from both tracks before using the adjusted one.
+
+\section{The vortex}
+
+At any time, the track gives the center, maximum wind $V_m$, central pressure $p_c$ and radius of maximum winds $R_m$. All are interpolated linearly between fixes. ADCIRC then calculates, with its default settings:
+\begin{align}
+\Delta p &= \max(1013\ \text{hPa}-p_c,\ 1\ \text{hPa}),\qquad
+V_g = \frac{V_m-|\vect{c}|}{0.9},\\
+B &= \min\!\left[2.5,\ \max\!\left(1,\ \frac{\rho\, e\, V_g^2}{\Delta p}\right)\right],\\
+p(r) &= p_c+\Delta p\,e^{-(R_m/r)^B},\\
+V(r) &= 0.9\left[\sqrt{\left(\frac{R_m}{r}\right)^{\!B} e^{1-(R_m/r)^B}\,V_g^2+\frac{r^2f^2}{4}}-\frac{r|f|}{2}\right].
+\end{align}
+Here $\vect{c}$ is the storm's motion, $\rho=1.293$~kg/m\textsuperscript{3}, $f$ is the Coriolis parameter at the point, and 0.9 converts between 10~m and the top of the boundary layer. The wind blows around the center, $\vect{c}\,|V|/V_g$ is added for the storm's motion, and the sum is multiplied by 0.8928 to turn 1-minute into 10-minute wind.
+
+\textbf{One consequence matters for everything below.} $V_m$ sets $B$, and $B$ sets how sharply pressure falls toward the center. One number therefore controls both the strongest wind and the width of the storm. A real storm can be strong \emph{and} broad. This vortex cannot.
+
+\section{The fit}
+
+For each fix there are five unknowns: shifts east and north, and the logarithms of factors on $V_m$, $\Delta p$ and $R_m$. Logarithms keep the values positive. All fixes are found together, by minimizing
+\begin{equation}
+J(\vect{x})=\tfrac12\,\vect{x}^{T}\vect{B}^{-1}\vect{x}+\tfrac12\,[\vect{y}-H(\vect{x})]^{T}\vect{R}^{-1}[\vect{y}-H(\vect{x})].
+\end{equation}
+
+\begin{tabularx}{\textwidth}{@{}lL@{}}
+$\vect{x}$ & corrections to the track\\
+$\vect{B}$ & expected errors of the original track. Errors at two times $\Delta t$ apart are correlated by $\exp[-\tfrac12(\Delta t/12\,\text{h})^2]$\\
+$\vect{y}$ & observations\\
+$H(\vect{x})$ & the same quantities, calculated from the corrected track\\
+$\vect{R}$ & expected errors of the observations, including what the vortex cannot represent
+\end{tabularx}
+
+The first term holds the track to the original and keeps it smooth. The second pulls it toward the observations. In statistics this is a maximum posterior estimate. In weather analysis it is a variational method with time as one dimension. It has no forecast model, so information moves in time only through the assumed smoothness.
+
+\textbf{Solution.} With $\vect{x}=\vect{B}^{1/2}\vect{z}$, damped Gauss--Newton steps solve
+\begin{equation}
+(\vect{A}+\lambda\,\mathrm{diag}\,\vect{A})\,\delta\vect{z}=\vect{G}^T\vect{R}^{-1}(\vect{y}-H)-\vect{z},\qquad \vect{A}=\vect{I}+\vect{G}^T\vect{R}^{-1}\vect{G},\qquad \vect{G}=\frac{\partial H}{\partial\vect{z}}.
+\end{equation}
+Each observation depends on three fixes at most, so its derivatives are cheap differences over 15 numbers. A fit of one storm takes well under a second.
+
+\textbf{Uncertainty.} The covariance of the result is $\vect{B}^{1/2}\vect{A}^{-1}\vect{B}^{T/2}$. Its diagonal gives the uncertainty of each value. Where this is more than 99~percent of the expected error, the observations said almost nothing, and the original value is kept.
+
+\section{Turning measurements into something comparable}
+
+\subsection{Buoys and stations}
+\begin{itemize}
+\item \textbf{Pressure} is compared directly, with an expected error of 1~hPa.
+\item \textbf{Wind} is first brought to 10~m by the logarithmic law over the sea, with a roughness of 1~mm. A reading at 5~m is raised by 8~percent, and one at 122~m is lowered by 21~percent. East and north components are compared separately, so direction counts. The expected error is 2.5~m/s or 10~percent, whichever is larger.
+\item \textbf{Averaging.} Buoy winds are 8-minute averages \cite{ndbc} and are compared with the vortex's 10-minute wind unchanged.
+\end{itemize}
+
+Left out, and listed with a reason: implausible values and codes such as 9999; winds without a known instrument height; winds that repeat exactly; pressures more than 20~hPa below the storm's center; and readings more than 300~km from the center, where other weather matters more.
+
+\subsection{Satellite passes}
+
+Satellite winds enter as \emph{storm fixes}: for each pass, the distance that 34-, 50- and 64-knot winds reach in each quadrant and, for some sensors, the strongest wind and its radius. This format is shared by the warning centers \cite{fdeck}, and one reader serves every sensor in it.
+
+\begin{itemize}
+\item \textbf{Wind radius.} The radius of a threshold is the farthest it reaches anywhere in the quadrant. So at that distance, the strongest vortex wind along the quadrant's arc should equal the threshold. The misfit is a wind, with an expected error of 3~m/s. This also works where the vortex never reaches the threshold.
+\item \textbf{Strongest wind} is compared with $V_m$, with an expected error of 5~m/s or 10~percent.
+\item \textbf{Radius of maximum winds} is compared as a logarithm, with an expected error of 25~percent.
+\item \textbf{Averaging.} Thresholds from 10-minute sensors are compared with the vortex's 10-minute wind, and those from 1-minute sensors with its 1-minute wind.
+\end{itemize}
+
+Together these constrain both the strongest wind and how fast wind decreases outward, which is the structure that matters for surge. The format uses zero both for ``does not reach'' and for ``not seen'', so zeros are ignored. Radii cut off by land or by the edge of the pass are ignored too.
+
+\section{Satellite products}
+
+\begin{table}[H]\small\centering
+\caption{Products that measure wind at the sea surface. ``Tested'' means with real passes.}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.75in}>{\raggedright\arraybackslash}p{0.95in}>{\raggedright\arraybackslash}p{1.2in}L@{}}
+\toprule
+Product & Detail and averaging & Used for & Status and source\\\midrule
+Radar imagers: Sentinel-1, RADARSAT-2, RADARSAT Constellation & 3~km, 1-minute \cite{starihc} & All radii, strongest wind and its radius & \textbf{Tested.} National Oceanic and Atmospheric Administration \cite{star}\\
+Scatterometers: Advanced Scatterometer, OceanSat, QuikSCAT & About 25~km \cite{ascat}, taken as 10-minute & 34-knot radii only. They read low in stronger wind \cite{portabella} & \textbf{Tested} for the first. Fix files \cite{ucar}\\
+Soil Moisture Active Passive & 40~km, 10-minute \cite{rss,meissner} & All radii. Strongest wind if the eye is large & Reader ready, no file reached. Remote Sensing Systems \cite{rss}\\
+Soil Moisture and Ocean Salinity & About 43~km, 10-minute \cite{smos} & As above & Reader tested on the one published example \cite{smos}\\
+Advanced Microwave Scanning Radiometer, WindSat & About 25--40~km, 10-minute \cite{rss} & As above & Reader ready, no file reached \cite{rss}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A sensor with a wide view blurs a small eye. Its strongest wind is used only if the radius of maximum winds is larger than the area one value covers.
+
+\textbf{Not used, and why:}
+\begin{itemize}
+\item \emph{Cyclone Global Navigation Satellite System:} a published assessment found significant biases and very large uncertainties in tropical cyclones \cite{cygnss}.
+\item \emph{Temperature sounders and cloud-pattern (Dvorak) estimates:} they infer a storm's wind and do not measure it. The official track usually draws on them already.
+\item \emph{Daily and blended wind maps:} they mix hours or models, and smooth out the core.
+\item \emph{Chinese scatterometers (HY-2, CFOSAT):} distributed as swaths, not as storm fixes. Reading swaths is a possible next step.
+\end{itemize}
+
+\section{Weighing sources, and the test}
+
+\textbf{Repeated readings.} Hourly readings at one buoy are not independent when the vortex has the wrong shape. Readings within 6~hours count as one, and a satellite pass counts as three values however many it holds. Passes within 3~hours of each other count as one pass.
+
+\textbf{Poor sources.} A badly exposed buoy is wrong at every hour, so sources are judged as a whole. After each fit, a source's expected variance is multiplied by its mean squared misfit, if that is above 1, and the fit is repeated until nothing changes. No source gains weight by agreeing well.
+
+\textbf{The test.} Each source is left out, the track is fitted to the rest, and the omitted source is predicted. The adjustment is called \emph{supported} only if neither pressure nor wind gets worse overall and at least one gets better.
+
+\section{Evidence}
+
+\begin{table}[H]\small\centering
+\caption{Root mean square error at sources left out of the fit, before and after adjustment.}
+\begin{tabular}{@{}llccc@{}}\toprule
+Storm & Fitted to & Pressure, hPa & Wind, m/s & Supported\\\midrule
+Dorian 2019 & 5 buoys & 5.3 to 2.4 & 6.2 to 4.7 & Yes\\
+Dorian 2019 & 5 buoys, 3 satellite passes & 5.3 to 2.4 & 7.2 to 5.9 & Yes\\
+Dorian 2019 & 5 buoys, maximum wind held & 5.3 to 5.5 & 6.2 to 8.2 & No\\
+Ike 2008 & 3 buoys, 1 oil platform & 5.6 to 4.3 & 7.9 to 5.3 & Yes\\
+Helene 2024 & 7 satellite sources & -- & 5.1 to 5.4 & No\\
+Helene 2024 & 2 buoys, 7 satellite sources & 8.5 to 8.4 & 5.3 to 5.4 & No\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{dorian.pdf}
+\caption{Hurricane Dorian at three of its five buoys. The adjusted track was fitted to all five. The official track gives a storm that is too narrow in pressure and too strong in wind. At buoy 41004 the adjusted wind is too strong early on. Left out of the fit, that buoy's wind error grew from 6.3 to 7.4~m/s.}
+\end{figure}
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{helene.pdf}
+\caption{Hurricane Helene as three radars passed within three minutes, near 23:37 Coordinated Universal Time on 26 September 2024. The official track already puts the vortex close to most of the observed radii, so there is little to correct. The real storm reached farther in the southeast and less far in the northwest than a symmetric vortex can show.}
+\end{figure}
+
+\subsection{What each kind of observation can correct}
+
+The official tracks were made wrong on purpose, by random errors of the expected size (30 draws), and then fitted. The table shows the remaining difference from the official track.
+
+\begin{table}[H]\small\centering
+\caption{Recovery from errors added on purpose, root mean square.}
+\begin{tabular}{@{}llcccc@{}}\toprule
+Storm & & Position & Maximum wind & Central pressure & Radius of max.\ winds\\\midrule
+Helene & errors added & 25 km & 11.0 \% & 4.3 hPa & 38 \%\\
+ & satellites & 25 km & \textbf{7.0 \%} & 4.3 hPa & \textbf{17 \%}\\
+ & 2 buoys & 22 km & 13.4 \% & 4.8 hPa & 40 \%\\\addlinespace
+Dorian & errors added & 29 km & 10.1 \% & 5.8 hPa & 29 \%\\
+ & satellites & 29 km & 9.2 \% & 5.7 hPa & 39 \%\\
+ & 5 buoys & \textbf{9 km} & 21.9 \% & \textbf{2.0 hPa} & 17 \%\\\addlinespace
+Ike & errors added & 28 km & 8.5 \% & 6.7 hPa & 37 \%\\
+ & 4 stations & 23 km & 16.1 \% & 3.9 hPa & 22 \%\\\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The two kinds complement each other.} Buoys correct position and pressure. Radar passes correct maximum wind and size. Buoys move the maximum wind \emph{away} from the official value, because this vortex matches their pressure only with a weaker wind. Dorian's three satellite passes came too late, or saw too little, to help.
+
+\section{Limits}
+
+\begin{enumerate}
+\item \textbf{The vortex is symmetric.} Differences between quadrants cannot be fitted, so they appear as misfit and lower the weight of good sources. Fitting radii by quadrant needs ADCIRC's Generalized Asymmetric Holland Model, which is the next change.
+\item \textbf{The official track had probably used these observations.} The test therefore measures the vortex and the fit more than the track.
+\item \textbf{Buoys may read low in high seas,} and buoy, aircraft and satellite winds disagree above about 15~m/s \cite{portabella}. Which scale is right is an open question, and the fit takes no side.
+\item \textbf{Expected errors are first guesses,} listed below. Three storms are too few to tune them. The stated uncertainties are probably too small where the storm is asymmetric.
+\item \textbf{The test data were copied by hand} from the archives' web pages, because files could not be downloaded here. Extremes and times were checked against the archive, and for Ike against the National Hurricane Center's report \cite{ike}. The instrument heights of most buoys are assumed: 5~m, and 10~m at 42001.
+\item \textbf{No surge has been run} with an adjusted track.
+\end{enumerate}
+
+\section{How the code was checked}
+\begin{itemize}
+\item \textbf{Vortex:} 50 reference values were calculated by running the text of ADCIRC's own source (commit 452678a), translated line by line by a script. The largest difference is $10^{-14}$~m/s.
+\item \textbf{Fit:} separate code, in another language and with another way of taking derivatives, gives the same Dorian track to within 0.001~knots and 0.005~nautical miles.
+\item \textbf{Tests:} every requirement has a test, and 17 deliberate faults in the code were each caught by one.
+\end{itemize}
+
+\section{Settings}
+\begin{table}[H]\small\centering
+\begin{tabular}{@{}ll@{\hspace{2.5em}}ll@{}}\toprule
+\multicolumn{2}{@{}l}{Expected error of the track} & \multicolumn{2}{l}{Expected error of observations}\\\midrule
+Position, each direction & 20 km & Station pressure & 1 hPa\\
+Maximum wind & 10 \% & Station wind & 2.5 m/s or 10 \%\\
+Pressure deficit & 10 \% & Wind at a satellite wind radius & 3 m/s\\
+Radius of maximum winds & 35 \% & Strongest satellite wind & 5 m/s or 10 \%\\
+Correlation time & 12 h & Its radius & 25 \%\\\bottomrule
+\end{tabular}
+\end{table}
+
+To use it, give station readings, satellite fixes, or both:
+{\small\begin{verbatim}
+node src/cli/cyclone.ts adjust track.dat --stations buoys.csv --satellites fixes.dat
+     --out adjusted.dat --report changes.csv
+\end{verbatim}}
+
+\begin{thebibliography}{99}\small\setlength{\itemsep}{1pt}\raggedright
+\bibitem{ndbc} National Data Buoy Center, measurement descriptions. \url{https://www.ndbc.noaa.gov/obsdes.shtml}
+\bibitem{fdeck} Naval Research Laboratory, format of fix files. \url{https://science.nrlmry.navy.mil/atcf/docs/database/new/newfdeck.txt}
+\bibitem{starihc} Jackson, Ruff and Helfrich (2022), The use of synthetic aperture radar for tropical cyclone observation. \url{https://www.weather.gov/media/nws/IHC2022/SARforTropicalCyclones_IHC.pdf}
+\bibitem{star} Synthetic aperture radar tropical winds, Center for Satellite Applications and Research. \url{https://www.star.nesdis.noaa.gov/socd/mecb/sar/sarwinds_tropical.php}
+\bibitem{ascat} Advanced Scatterometer coastal winds, product page. \url{https://www.earthdata.nasa.gov/data/catalog/pocloud-ascatb-l2-coastal-operational-near-real-time}
+\bibitem{portabella} Portabella and others (2022), Too extreme, or not too extreme, that is the question. \url{https://core.ac.uk/download/484075084.pdf}
+\bibitem{ucar} Fix files and best tracks, University Corporation for Atmospheric Research. \url{https://hurricanes.ral.ucar.edu/repository/data/}
+\bibitem{rss} Remote Sensing Systems, tropical cyclone winds. \url{https://remss.com/tropical-cyclones/tc-winds/}
+\bibitem{meissner} Meissner and others (2018), Intensity and size of strong tropical cyclones in 2017. \url{https://ams.confex.com/ams/33HURRICANE/webprogram/Handout/Paper339308/Meissner_SMAP_D10_8.pdf}
+\bibitem{smos} Soil Moisture and Ocean Salinity wind products description. \url{https://earth.esa.int/eogateway/documents/20142/37627/SMOS-Wind-Products-Description.pdf}
+\bibitem{cygnss} Assessment of CYGNSS wind speed retrievals in tropical cyclones (2021). \url{http://dx.doi.org/10.3390/rs13245110}
+\bibitem{ike} Berg (2009), Tropical cyclone report, Hurricane Ike. \url{https://www.nhc.noaa.gov/data/tcr/AL092008_Ike.pdf}
+\end{thebibliography}
+\end{document}

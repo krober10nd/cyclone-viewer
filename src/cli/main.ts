@@ -2,7 +2,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import {
+  AdjustmentError,
+  adjustToObservations,
   allValues,
+  compareWithObservations,
+  composeAdjustmentReport,
   composeBestTrack,
   composeCustomFile,
   CustomFileError,
@@ -14,7 +18,18 @@ import {
   mpsToKnots,
   readBestTrackFile,
   readCustomFile,
+  readObservations,
+  readSatelliteFixes,
+  REPORT_UNITS,
   validateTrack,
+  writeBestTrack,
+  writeCustomFile,
+  type AdjustOptions,
+  type BestTrack,
+  type Comparison,
+  type CustomTrack,
+  type Misfit,
+  type ObservationSet,
   type Quantity,
   type Rounding,
   type Track,
@@ -28,6 +43,8 @@ Commands
   check     Look for faults that matter to a surge model
   convert   Write a track as a custom file or a best track
   export    Write fort.22 for ADCIRC's symmetric vortex (NWS 8)
+  compare   Compare a track with buoys, stations and satellite winds
+  adjust    Fit a track to them, and write the result
 
 Choosing a track
   --technique CODE         Technique, such as BEST or OFCL
@@ -46,6 +63,17 @@ convert
 export
   --start TIME, --end TIME Period of the run. The whole track if not given
   --boundary-layer FACTOR  Wind at 10 m over wind above the boundary layer (usually 0.9)
+
+compare, adjust
+  --stations PATH          Wind and pressure at buoys and stations
+  --satellites PATH        Satellite winds, as a file of fixes (f-deck)
+  --anemometer-height M    Height of the instrument, for stations that do not give it
+  --boundary-layer FACTOR  As for export
+
+adjust
+  --keep-max-wind          Leave the maximum wind as it is
+  --insist                 Write the track even if the check does not support it
+  --report PATH            Also write every value with its uncertainty
 
 Writing
   --out PATH               File to write
@@ -77,6 +105,12 @@ const OPTIONS = {
   start: { type: 'string' },
   end: { type: 'string' },
   'boundary-layer': { type: 'string' },
+  stations: { type: 'string' },
+  satellites: { type: 'string' },
+  'anemometer-height': { type: 'string' },
+  'keep-max-wind': { type: 'boolean' },
+  insist: { type: 'boolean' },
+  report: { type: 'string' },
   out: { type: 'string' },
   overwrite: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
@@ -86,11 +120,17 @@ type OptionName = keyof typeof OPTIONS;
 type Options = { [K in OptionName]?: string | boolean | string[] | undefined };
 
 const CHOICE: readonly OptionName[] = ['technique', 'forecast-start', 'use-column', 'averaging'];
+const OBSERVED: readonly OptionName[] = ['stations', 'satellites', 'anemometer-height', 'boundary-layer'];
 const COMMANDS: Readonly<Record<string, { run: (path: string, o: Options, io: Output) => number; options: readonly OptionName[] }>> = {
   inspect: { run: inspect, options: CHOICE },
   check: { run: check, options: [...CHOICE, 'vortex'] },
   convert: { run: convert, options: [...CHOICE, 'to', 'basin', 'number', 'name', 'out', 'overwrite'] },
   export: { run: exportForcing, options: [...CHOICE, 'start', 'end', 'boundary-layer', 'out', 'overwrite'] },
+  compare: { run: compare, options: [...CHOICE, ...OBSERVED] },
+  adjust: {
+    run: adjust,
+    options: [...CHOICE, ...OBSERVED, 'keep-max-wind', 'insist', 'report', 'out', 'overwrite'],
+  },
 };
 
 /** Runs one command and returns its exit code. */
@@ -123,7 +163,7 @@ export function main(args: readonly string[], io: Output): number {
       io.err(`${error.message}. Use --basin, --number and --technique`);
       return 1;
     }
-    const expected = [RefusedError, CustomFileError, ForcingError, RangeError, SyntaxError];
+    const expected = [RefusedError, CustomFileError, ForcingError, AdjustmentError, RangeError, SyntaxError];
     if (expected.some((type) => error instanceof type)) {
       io.err((error as Error).message);
       return 1;
@@ -169,13 +209,16 @@ interface Loaded {
 
 const TRACK_ROW = /^\s*[A-Z]{2}\s*,\s*\w{1,3}\s*,\s*\d{10}\s*,/;
 
-function load(path: string, o: Options): Loaded {
-  let content: string;
+function readText(path: string): string {
   try {
-    content = readFileSync(path, 'utf8');
+    return readFileSync(path, 'utf8');
   } catch (error) {
     throw new RefusedError(`cannot read ${path}: ${(error as NodeJS.ErrnoException).code ?? 'unknown error'}`);
   }
+}
+
+function load(path: string, o: Options): Loaded {
+  const content = readText(path);
   if (content.split(/\r?\n/, 50).some((line) => TRACK_ROW.test(line))) {
     for (const name of ['use-column', 'averaging'] as const) {
       if (o[name] !== undefined) throw new UsageError(`--${name} is for custom files, and this is a best-track or forecast file`);
@@ -307,9 +350,9 @@ function check(path: string, o: Options, io: Output): number {
 }
 
 /** Checked before any work, so that a long command does not fail at its last step. */
-function outputPath(o: Options): string {
-  const path = text(o, 'out');
-  if (!path) throw new UsageError('give the file to write with --out');
+function outputPath(o: Options, name: 'out' | 'report' = 'out'): string {
+  const path = text(o, name);
+  if (!path) throw new UsageError(`give the file to write with --${name}`);
   if (existsSync(path) && !o.overwrite) throw new RefusedError(`${path} exists. Use --overwrite to replace it`);
   return path;
 }
@@ -386,5 +429,120 @@ function exportForcing(path: string, o: Options, io: Output): number {
   if (forcing.controlLine) io.out(`  at the end        ${forcing.controlLine}`);
   for (const line of describeRoundings(forcing.roundings)) io.out(line);
   for (const notice of forcing.notices) io.out(`Notice: ${notice.message}`);
+  return 0;
+}
+
+function observed(o: Options): { set: ObservationSet; options: AdjustOptions; notes: string[] } {
+  const [stationPath, satellitePath] = [text(o, 'stations'), text(o, 'satellites')];
+  if (!stationPath && !satellitePath) throw new UsageError('give observations with --stations, --satellites or both');
+  const stations = stationPath ? readObservations(readText(stationPath)) : undefined;
+  const satellites = satellitePath ? readSatelliteFixes(readText(satellitePath)) : undefined;
+  const anemometerHeightM = numberOption(o, 'anemometer-height');
+  const boundaryLayerFactor = numberOption(o, 'boundary-layer');
+  return {
+    set: { stations, satellites },
+    options: {
+      ...(anemometerHeightM === undefined ? {} : { anemometerHeightM }),
+      ...(boundaryLayerFactor === undefined ? {} : { boundaryLayerFactor }),
+    },
+    notes: stations?.unusedColumns.length ? [`columns not used: ${stations.unusedColumns.join(', ')}`] : [],
+  };
+}
+
+const fixed = (value: number | null | undefined, digits = 1): string => (value == null ? '-' : value.toFixed(digits));
+
+function align(rows: readonly (readonly string[])[]): string[] {
+  const widths = rows[0]!.map((_, i) => Math.max(...rows.map((r) => r[i]!.length)));
+  return rows.map((r) => r.map((c, i) => (i === 0 ? c.padEnd(widths[i]!) : c.padStart(widths[i]!))).join('  '));
+}
+
+function describeLeftOut(leftOut: Comparison['leftOut']): string[] {
+  const groups = Map.groupBy(leftOut, (l) => ('station' in l ? `${l.station}, ${l.what}: ${l.reason}` : `${l.type}: ${l.reason}`));
+  return [...groups].map(([what, list]) => `Not used: ${what}${list.length > 1 ? ` (${list.length} times)` : ''}`);
+}
+
+function compare(path: string, o: Options, io: Output): number {
+  const { set, options, notes } = observed(o);
+  const loaded = load(path, o);
+  const track = selectOne(loaded, o);
+  const result = compareWithObservations(track, set, options);
+  io.out(title(track));
+  for (const note of [...loaded.notes, ...notes]) io.out(`Note: ${note}`);
+  const rows = result.sources.map((s) => [
+    s.name,
+    String(s.pressures),
+    fixed(s.pressureHpa),
+    fixed(s.lowestPressureHpa?.observed),
+    fixed(s.lowestPressureHpa?.vortex),
+    String(s.winds),
+    fixed(s.windMps),
+    fixed(s.windBiasMps),
+    fixed(s.strongestWindMps?.observed),
+    fixed(s.strongestWindMps?.vortex),
+  ]);
+  const header = ['source', 'pressures', 'error hPa', 'lowest seen', 'vortex', 'winds', 'error m/s', 'mean error', 'strongest seen', 'vortex'];
+  const overall = ['overall', '', fixed(result.overall.pressureHpa), '', '', '', fixed(result.overall.windMps), '', '', ''];
+  for (const line of align([header, ...rows, overall])) io.out(line);
+  for (const line of describeLeftOut(result.leftOut)) io.out(line);
+  return 0;
+}
+
+function adjust(path: string, o: Options, io: Output): number {
+  const out = outputPath(o);
+  const report = text(o, 'report') === undefined ? null : outputPath(o, 'report');
+  if (report === out) throw new UsageError('--out and --report are the same file');
+  const { set, options, notes } = observed(o);
+  const loaded = load(path, o);
+  const track = selectOne(loaded, o);
+  const result = adjustToObservations(track, set, { ...options, maxWind: o['keep-max-wind'] ? 'keep' : 'adjust' });
+  io.out(title(track));
+  for (const note of [...loaded.notes, ...notes]) io.out(`Note: ${note}`);
+
+  const quantities = ['latitudeDeg', 'longitudeDeg', 'maxWindMps', 'centralPressureHpa', 'maxWindRadiusM'] as const;
+  const rows = [...Map.groupBy(result.values, (v) => v.time)].map(([time, values]) => [
+    show(time),
+    ...quantities.map((q) => {
+      const v = values.find((x) => x.quantity === q);
+      const unit = REPORT_UNITS[q]!;
+      const digits = q.endsWith('Deg') ? 2 : 0;
+      const number = (value: number): string => (value / unit.factor).toFixed(digits);
+      return v ? `${number(v.from)} > ${number(v.to)} (${number(v.uncertainty)})` : '-';
+    }),
+  ]);
+  io.out('Original > adjusted (uncertainty)');
+  const header = ['time', 'latitude', 'longitude', 'wind kt', 'pressure hPa', 'max wind radius nm'];
+  for (const line of align([header, ...rows])) io.out(line);
+  if (!o['keep-max-wind']) io.out("The adjusted wind suits ADCIRC's symmetric vortex. It is not an estimate of intensity.");
+
+  const pair = (before: Misfit, after: Misfit): string =>
+    [
+      ...(before.pressureHpa === null ? [] : [`pressure ${fixed(before.pressureHpa)} to ${fixed(after.pressureHpa)} hPa`]),
+      ...(before.windMps === null ? [] : [`wind ${fixed(before.windMps)} to ${fixed(after.windMps)} m/s`]),
+    ].join(', ');
+  io.out(`Error at the sources used, after rounding for fort.22: ${pair(result.before.overall, result.after.overall)}`);
+  for (const c of result.check) io.out(`  ${c.name}, left out of the fit: ${pair(c.before, c.after)}`);
+  if (result.check.length > 0) io.out(`Error at sources left out, overall: ${pair(result.checkBefore, result.checkAfter)}`);
+  for (const line of describeLeftOut(result.leftOut)) io.out(line);
+
+  const verdict =
+    result.supported === null
+      ? 'Nothing was left to check the adjustment with, because there is only one source'
+      : result.supported
+        ? 'The check supports the adjustment'
+        : 'The check does not support the adjustment: it did not improve sources that were left out';
+  io.out(`${verdict}.`);
+  if (report) write(report, composeAdjustmentReport(result), o);
+  if (result.supported !== true && !o.insist) {
+    io.err('The track was not written. Use --insist to write it all the same');
+    return 1;
+  }
+  if (track.kind === 'custom') {
+    write(out, writeCustomFile(result.track as CustomTrack), o);
+  } else {
+    const written = writeBestTrack(result.track as BestTrack);
+    write(out, written.text, o);
+    for (const line of describeRoundings(written.roundings)) io.out(line);
+  }
+  io.out(`Wrote ${out}`);
   return 0;
 }

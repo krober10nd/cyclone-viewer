@@ -11,7 +11,7 @@ record of how well the result is known.
 
 - Read observations of wind and pressure at gauge stations, with their height, averaging
   period and expected error.
-- As a second step, read satellite surface winds.
+- Read satellite surface winds as wind radii, maximum wind and its radius.
 - Calculate the wind and pressure that ADCIRC's symmetric vortex gives at each station,
   so that the track is fitted with the same formula that will drive the surge model.
 - Compare a track with observations before changing anything.
@@ -32,6 +32,7 @@ Adjustment is never automatic, and the original track is always kept.
   common height, averaging period and exposure
 - `symmetric-vortex`: wind and pressure at any point and time, matching ADCIRC
 - `observation-adjustment`: fitting a track to observations and reporting confidence
+- `observation-commands`: `compare` and `adjust` on the command line
 
 ### Modified Capabilities
 
@@ -46,13 +47,8 @@ None. `track-model` already allows for calculated edits with an uncertainty.
 
 ## Order of work
 
-Decided on 1 January 2027: gauges first, then satellites, starting from the error guesses
-in the design.
-
-1. **Gauges.** Wind and pressure measured at gauge stations. Each has a fixed position,
-   and many give both values.
-2. **Satellites.** Surface winds over the sea, where there are few stations. These need
-   more care, described in the design.
+Gauges were built first and satellites second, both in this change, starting from the error
+guesses in the design. No package is added, and nothing in the 2025 application is lost.
 
 Water levels measured at the same gauges are a later change, because they need surge model
 runs inside the fit. They can still be used to check the result.

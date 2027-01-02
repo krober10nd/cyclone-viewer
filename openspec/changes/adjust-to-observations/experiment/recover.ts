@@ -1,18 +1,19 @@
 /**
  * Makes an official track wrong on purpose, and sees how far real observations bring it back.
  * This measures what observations can correct. It is not a measure of truth, because the official
- * track had probably used the same observations. Run: node <this file>
+ * track had probably used the same observations. Run: node <this file> [draws] [symmetric or generalized]
  */
 import { readFileSync } from 'node:fs';
 import {
   adjustToObservations, allValues, distanceM, editTrack, readBestTrackFile, readCustomFile, readObservations,
-  readSatelliteFixes, type ObservationSet, type Track,
+  readSatelliteFixes, RADIUS_QUANTITIES, type ObservationSet, type Track,
 } from '../../../../src/core/index.ts';
 
 const folder = new URL('../../../../data/observations/', import.meta.url);
 const text = (name: string): string => readFileSync(new URL(name, folder), 'utf8');
 let seed = 7;
 const uniform = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const vortex = process.argv[3] === 'generalized' ? 'generalized' : 'symmetric';
 const normal = (): number => Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
 
 const baked = (track: Track): Track => ({
@@ -32,6 +33,8 @@ function disturb(track: Track): Track {
     });
   };
   const [east, north, wind, deficit, radius] = [smooth(20), smooth(20), smooth(0.1), smooth(0.1), smooth(0.35)];
+  /** One error for each quadrant, the same at every threshold. */
+  const reach = vortex === 'symmetric' ? [] : [0, 1, 2, 3].map(() => smooth(0.3));
   const now = allValues(track);
   let result = track;
   now.forEach((v, i) => {
@@ -42,7 +45,8 @@ function disturb(track: Track): Track {
     set('longitudeDeg', v.longitudeDeg! + east![i]! / 111.2 / Math.cos((v.latitudeDeg! * Math.PI) / 180));
     set('maxWindMps', v.maxWindMps! * Math.exp(wind![i]!));
     set('centralPressureHpa', 1013 - (1013 - v.centralPressureHpa!) * Math.exp(deficit![i]!));
-    set('maxWindRadiusM', v.maxWindRadiusM! * Math.exp(radius![i]!));
+    if (vortex === 'symmetric') set('maxWindRadiusM', v.maxWindRadiusM! * Math.exp(radius![i]!));
+    else for (const q of RADIUS_QUANTITIES) if (v[q]) set(q, v[q]! * Math.exp(reach[RADIUS_QUANTITIES.indexOf(q) % 4]![i]!));
   });
   return baked(result);
 }
@@ -57,7 +61,8 @@ function errors(track: Track, truth: Track, from: number, to: number): number[] 
     sums[0]! += (distanceM(a[i] as never, b[i] as never) / 1000) ** 2;
     sums[1]! += (100 * Math.log(a[i]!.maxWindMps! / b[i]!.maxWindMps!)) ** 2;
     sums[2]! += (a[i]!.centralPressureHpa! - b[i]!.centralPressureHpa!) ** 2;
-    sums[3]! += (100 * Math.log(a[i]!.maxWindRadiusM! / b[i]!.maxWindRadiusM!)) ** 2;
+    const sizes = vortex === 'symmetric' ? (['maxWindRadiusM'] as const) : RADIUS_QUANTITIES.filter((q) => b[i]![q]);
+    sums[3]! += sizes.reduce((sum, q) => sum + (100 * Math.log(a[i]![q]! / b[i]![q]!)) ** 2, 0) / sizes.length;
   });
   return sums.map((s) => s / count);
 }
@@ -82,10 +87,10 @@ for (const [storm, file, from, to] of [
   }
   for (const [name, sums] of total) {
     const [position, wind, pressure, radius] = sums.map((s) => Math.sqrt(s / DRAWS));
-    console.log(`${storm} ${name.padEnd(11)} position ${position!.toFixed(0)} km | maximum wind ${wind!.toFixed(1)} % | pressure ${pressure!.toFixed(1)} hPa | radius of maximum winds ${radius!.toFixed(0)} %`);
+    console.log(`${storm} ${name.padEnd(11)} position ${position!.toFixed(0)} km | maximum wind ${wind!.toFixed(1)} % | pressure ${pressure!.toFixed(1)} hPa | ${vortex === 'symmetric' ? 'radius of maximum winds' : 'wind radii'} ${radius!.toFixed(0)} %`);
   }
 }
 
 function adjustOnly(track: Track, set: ObservationSet): Track {
-  return adjustToObservations(track, set, { check: false }).track;
+  return adjustToObservations(track, set, { check: false, vortex }).track;
 }

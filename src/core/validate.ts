@@ -4,6 +4,7 @@ import {
   allValues,
   QUADRANTS,
   radiiOf,
+  RADIUS_QUANTITIES,
   radiusQuantity,
   THRESHOLDS_KT,
   type Quantity,
@@ -50,20 +51,16 @@ export interface ValidationReport {
 export const LIMITS = {
   gapHours: 6,
   motionMps: 35,
-  /** Fixed in ADCIRC's source for the symmetric vortex (PRBCKGRND). */
+  /** Fixed in ADCIRC's source: PRBCKGRND, and the same number in its preprocessor for the generalized vortex. */
   symmetricBackgroundHpa: 1013,
 } as const;
 
-const REQUIRED: Readonly<Record<Vortex, readonly Quantity[]>> = {
-  symmetric: ['maxWindMps', 'centralPressureHpa', 'maxWindRadiusM'],
-  generalized: ['maxWindMps', 'centralPressureHpa', 'maxWindRadiusM', 'outerPressureHpa'],
-};
+const REQUIRED = ['maxWindMps', 'centralPressureHpa', 'maxWindRadiusM'] as const;
 
 const LABELS: Partial<Record<Quantity, string>> = {
   maxWindMps: 'maximum wind',
   centralPressureHpa: 'central pressure',
   maxWindRadiusM: 'radius of maximum winds',
-  outerPressureHpa: 'outer pressure',
 };
 
 const QUADRANT_LABELS = { ne: 'northeast', se: 'southeast', sw: 'southwest', nw: 'northwest' } as const;
@@ -81,7 +78,7 @@ export function validateTrack(track: Track, vortex: Vortex): ValidationReport {
     const previous = track.fixes[fixIndex - 1];
     if (previous) checkStep(previous.time, fix.time, all[fixIndex - 1]!, values, add);
     checkRequired(values, vortex, add);
-    checkRadii(values, add);
+    checkRadii(values, vortex, add);
   });
   return { vortex, fit: findings.every((f) => f.grade !== 'error'), findings };
 }
@@ -124,20 +121,24 @@ function checkStep(from: number, to: number, before: Values, after: Values, add:
 }
 
 function checkRequired(values: Values, vortex: Vortex, add: Add): void {
-  for (const quantity of REQUIRED[vortex]) {
-    if (values[quantity] === null) {
+  // The generalized vortex finds the radius of maximum winds from the wind radii, where there are any.
+  const hasRadii = vortex === 'generalized' && RADIUS_QUANTITIES.some((q) => values[q]);
+  for (const quantity of REQUIRED) {
+    if (values[quantity] === null && !(hasRadii && quantity === 'maxWindRadiusM')) {
       add({
         grade: 'error',
         check: 'missing-value',
         quantity,
         value: null,
-        reason: `${LABELS[quantity]} is missing, and the ${vortex} vortex needs it`,
+        reason:
+          `${LABELS[quantity]} is missing, and the ${vortex} vortex needs it` +
+          (vortex === 'generalized' && quantity === 'maxWindRadiusM' ? ' where there are no wind radii' : ''),
       });
     }
   }
   const central = values.centralPressureHpa;
-  const background = vortex === 'symmetric' ? LIMITS.symmetricBackgroundHpa : values.outerPressureHpa;
-  if (central !== null && background !== null && central >= background) {
+  const background = LIMITS.symmetricBackgroundHpa;
+  if (central !== null && central >= background) {
     add({
       grade: 'error',
       check: 'no-pressure-deficit',
@@ -148,7 +149,7 @@ function checkRequired(values: Values, vortex: Vortex, add: Add): void {
   }
 }
 
-function checkRadii(values: Values, add: Add): void {
+function checkRadii(values: Values, vortex: Vortex, add: Add): void {
   const given = THRESHOLDS_KT.flatMap((threshold) => {
     const radii = radiiOf(values, threshold);
     return radii?.some((r) => r) ? [{ threshold, radii }] : [];
@@ -175,6 +176,21 @@ function checkRadii(values: Values, add: Add): void {
   });
 
   const gale = given.find((g) => g.threshold === 34);
+  if (vortex === 'generalized') {
+    for (const inner of given) {
+      if (inner === gale) continue;
+      const i = QUADRANTS.findIndex((_, k) => inner.radii[k] && !gale?.radii[k] && (!gale || gale.radii[k] === null));
+      if (i < 0) continue;
+      add({
+        grade: 'error',
+        check: 'radii-order',
+        quantity: radiusQuantity(34, QUADRANTS[i]!),
+        value: null,
+        threshold: 34,
+        reason: `in the ${QUADRANT_LABELS[QUADRANTS[i]!]}, there is a ${inner.threshold}-knot radius but no 34-knot radius`,
+      });
+    }
+  }
   const limit = values.outerRadiusM;
   if (gale && limit !== null) {
     const largest = Math.max(...gale.radii.map((r) => r ?? 0));

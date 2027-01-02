@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,7 +53,7 @@ test('Helene is already as good as its observations', () => {
 
 test('wrong use is explained', () => {
   assert.equal(run('compare', DORIAN[0]!).code, 2);
-  assert.match(run('compare', DORIAN[0]!).err, /--stations, --satellites or both/);
+  assert.match(run('compare', DORIAN[0]!).err, /--stations, --airports or --satellites/);
   assert.equal(run('adjust', ...DORIAN).code, 2);
   const same = join(folder, 'same.csv');
   assert.match(run('adjust', ...DORIAN, '--out', same, '--report', same).err, /same file/);
@@ -64,4 +64,35 @@ test('the maximum wind can be kept', () => {
   const { code, out } = run('adjust', ...DORIAN, '--keep-max-wind', '--out', join(folder, 'kept.csv'));
   assert.equal(code, 1);
   assert.match(out, /does not support/);
+});
+
+test('Assess Helene', () => {
+  const { code, out } = run('assess', ...HELENE, '--stations', `${data}helene-2024-buoys.csv`);
+  assert.equal(code, 0);
+  assert.equal(out.match(/ (agrees|look|doubtful) /gm)!.length >= 9, true);
+  assert.match(out, /^42036 +look|^42036 +doubtful/m);
+  assert.match(out, /^Doubtful: 42036@2024-09-2\dT\d\d:\d\d: /m);
+});
+
+test('Name that does not exist', () => {
+  const { code, err } = run('compare', ...DORIAN, '--discard', '41999');
+  assert.equal(code, 1);
+  assert.match(err, /41999: no such observation/);
+  assert.doesNotMatch(run('compare', ...DORIAN, '--discard', '41004').out, /^41004 /m);
+});
+
+test('Viewer without files', () => {
+  const out = join(folder, 'page.html');
+  assert.equal(run('view', '--out', out).code, 0);
+  assert.match(readFileSync(out, 'utf8'), /^<!DOCTYPE html>[\s\S]*id="start">\{"files":\[\]/);
+});
+
+test('Viewer with a faulty file', () => {
+  const out = join(folder, 'faulty.html');
+  const bad = join(folder, 'bad.csv');
+  writeFileSync(bad, 'station,datetime_utc,sea_level_pressure_hpa\n41004,2019-09-05 12:00,990\n');
+  const { code, err } = run('view', DORIAN[0]!, '--stations', bad, '--out', out);
+  assert.equal(code, 1);
+  assert.match(err, /no column/);
+  assert.equal(existsSync(out), false);
 });

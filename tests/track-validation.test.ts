@@ -76,8 +76,26 @@ test('No outer pressure', () => {
     }
   });
   assert.equal(validateTrack(track, 'symmetric').fit, true);
-  assert.equal(validateTrack(track, 'generalized').fit, false);
-  assert.equal(only(track, 'missing-value', 'generalized').length, 28);
+  assert.equal(validateTrack(track, 'generalized').fit, true);
+});
+
+test('Only a 64-knot radius', () => {
+  const time = '2024-10-09 18:00';
+  let track = milton();
+  for (const t of ['34', '50']) for (const q of ['ne', 'se', 'sw', 'nw']) track = set(track, time, `windRadius${t}${q}M` as Quantity, null);
+  const before = validateTrack(milton(), 'generalized').findings.filter((f) => iso(f) === time && f.grade === 'error').length;
+  const errors = validateTrack(track, 'generalized').findings.filter((f) => iso(f) === time && f.grade === 'error');
+  assert.equal(before, 0);
+  assert.ok(errors.length > 0 && errors.every((f) => f.reason.includes('34')), JSON.stringify(errors));
+  assert.deepEqual(validateTrack(track, 'symmetric').findings.filter((f) => iso(f) === time && f.grade === 'error'), []);
+});
+
+test('Radii instead of a radius of maximum winds', () => {
+  const time = '2024-10-09 18:00';
+  const track = set(milton(), time, 'maxWindRadiusM', null);
+  const of = (vortex: 'symmetric' | 'generalized') => validateTrack(track, vortex).findings.filter((f) => iso(f) === time && f.grade === 'error');
+  assert.equal(of('symmetric').length, 1);
+  assert.deepEqual(of('generalized'), []);
 });
 
 test('missing wind and radius of maximum winds are errors', () => {

@@ -7,9 +7,10 @@ chosen vortex. A warning does not. Checking never changes the track.
 |---|---|---|---|
 | `time-order` | Error | Each time is later than the one before | Values between fixes are interpolated in time |
 | `time-gap` | Warning | More than 6 hours | Landfall can fall inside the gap |
-| `missing-value` | Error | Wind, central pressure and radius of maximum winds. Outer pressure too, for the generalized vortex | See below |
-| `no-pressure-deficit` | Error | Central pressure at or above 1013 hPa (symmetric) or the outer pressure (generalized) | There is no pressure difference to drive the wind |
+| `missing-value` | Error | Wind and central pressure. Radius of maximum winds too: always for the symmetric vortex, and at fixes without wind radii for the generalized one | See below |
+| `no-pressure-deficit` | Error | Central pressure at or above 1013 hPa, which ADCIRC takes as background for both vortices | There is no pressure difference to drive the wind |
 | `radii-order` | Error | A stronger wind reaches farther than a weaker one in the same quadrant | The profile cannot be fitted |
+| `radii-order` | Error | For the generalized vortex: a 50- or 64-knot radius where the 34-knot one is missing | Nothing describes the outer wind |
 | `radii-beyond-outer-isobar` | Warning | 34-knot radius beyond the last closed isobar | Often true of broad or changing storms, sometimes an error |
 | `radii-above-intensity` | Warning | Radii for a threshold above the maximum wind | One of the two values is wrong |
 | `radii-absent` | Warning | Wind reaches a threshold that has no radii | The generalized vortex has less to fit |

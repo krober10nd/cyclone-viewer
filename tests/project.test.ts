@@ -47,6 +47,14 @@ test('every scenario in the specs has a test of the same name', () => {
     ],
     'export-symmetric-forcing': ['symmetric-forcing', 'command-line'],
     'adjust-to-observations': ['observation-files', 'symmetric-vortex', 'observation-adjustment', 'observation-commands'],
+    'support-generalized-holland': [
+      'generalized-vortex', 'generalized-forcing', 'track-validation', 'observation-adjustment', 'command-line',
+    ],
+    'show-observations': [
+      'observation-assessment', 'infrared-imagery', 'storm-viewer', 'observation-files', 'observation-commands',
+    ],
+    'prepare-simulation': ['run-preparation', 'storm-viewer'],
+    'guide-and-resume': ['observation-conversion', 'observation-adjustment', 'storm-updates', 'storm-viewer'],
   };
   const capabilities = Object.entries(built).flatMap(([change, names]) => names.map((name) => [change, name] as const));
   for (const [change, capability] of capabilities) {

@@ -14,6 +14,10 @@ export interface Reading extends Position {
   readonly wind: { readonly fromDeg: number; readonly speedMps: number } | null;
   readonly gustMps: number | null;
   readonly heightM: number | null;
+  /** Minutes over which the wind is averaged, if that is known. */
+  readonly averagingMinutes: number | null;
+  /** The wind is the highest such average within 10 minutes, and not one at a fixed time. */
+  readonly windHighest: boolean;
   /** Wind on land is shown, but not compared with a vortex over the sea. */
   readonly onLand: boolean;
 }
@@ -34,7 +38,7 @@ export interface Observations {
 }
 
 /** Values outside these are faults or codes for "missing", such as 99, 999 and 9999. */
-export const PLAUSIBLE = { pressureHpa: [850, 1060], speedMps: [0, 90], heightM: [1, 200] } as const;
+export const PLAUSIBLE = { pressureHpa: [850, 1060], speedMps: [0, 90], heightM: [1, 200], averagingMinutes: [0.05, 10] } as const;
 
 const COLUMNS: Readonly<Record<string, readonly [string, number]>> = {
   station: ['station', 1],
@@ -48,6 +52,8 @@ const COLUMNS: Readonly<Record<string, readonly [string, number]>> = {
   gust_mps: ['gust', 1],
   gust_kt: ['gust', MPS_PER_KNOT],
   anemometer_height_m: ['height', 1],
+  wind_averaging_minutes: ['averaging', 1],
+  wind_highest_within_minutes: ['highest', 1],
 };
 
 /** Throws SyntaxError for a file that cannot be understood. Single bad values are left out. */
@@ -125,14 +131,18 @@ export function readObservations(text: string): Observations {
     }
     const heightM = number('height');
     const speedMps = number('speed');
+    const averagingMinutes = number('averaging');
+    const highest = number('highest');
     const fromDeg = number('direction');
     let wind: Reading['wind'] = null;
     if (speedMps !== null && fromDeg !== null) {
       if (!within(speedMps, PLAUSIBLE.speedMps) || !within(fromDeg, [0, 360])) drop('wind', 'not a plausible wind');
       else if (heightM !== null && !within(heightM, PLAUSIBLE.heightM)) drop('wind', 'not a plausible instrument height');
+      else if (averagingMinutes !== null && !within(averagingMinutes, PLAUSIBLE.averagingMinutes)) drop('wind', 'averaged over less than 3 seconds or more than 10 minutes');
+      else if (highest !== null && (highest !== 10 || averagingMinutes === null)) drop('wind', 'the highest wind can only be used if it is the highest of 10 minutes, with a known averaging period');
       else wind = { fromDeg, speedMps };
     } else if (speedMps !== null || fromDeg !== null) drop('wind', 'speed or direction is missing');
-    readings.push({ station, time, line, ...place, pressureHpa, wind, gustMps: number('gust'), heightM, onLand: false });
+    readings.push({ station, time, line, ...place, pressureHpa, wind, gustMps: number('gust'), heightM, averagingMinutes, windHighest: highest !== null, onLand: false });
   }
   if (readings.length === 0) throw new SyntaxError('the observation file has no rows below its header');
   readings.sort((a, b) => (a.station < b.station ? -1 : a.station > b.station ? 1 : a.time - b.time));
@@ -166,10 +176,3 @@ function stuck(readings: Reading[]): LeftOut[] {
   });
   return found;
 }
-
-/** Roughness of the open sea in metres, which makes a wind at 5 m 8 percent weaker than at 10 m. */
-const SEA_ROUGHNESS_M = 0.001;
-
-/** Factor from the wind at a height over the sea to the wind at 10 m, by the logarithmic law. */
-export const factorTo10M = (heightM: number): number =>
-  Math.log(10 / SEA_ROUGHNESS_M) / Math.log(heightM / SEA_ROUGHNESS_M);

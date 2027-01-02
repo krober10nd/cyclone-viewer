@@ -21,13 +21,15 @@ export interface Page {
   readonly click: (x: number, y: number) => Promise<void>;
   readonly press: (selector: string) => Promise<void>;
   readonly picture: () => Promise<Buffer>;
+  /** Where files go that the page saves. */
+  readonly saved: string;
   /** Addresses that the page asked for, and errors in it. */
   readonly requests: readonly string[];
   readonly errors: readonly string[];
   readonly close: () => Promise<void>;
 }
 
-export async function openPage(url: string, size: { width: number; height: number; scale?: number; mobile?: boolean }): Promise<Page> {
+export async function openPage(url: string, size: { width: number; height: number; scale?: number; mobile?: boolean; /** Leaves the dialog of the first opening. */ greet?: boolean }): Promise<Page> {
   const folder = mkdtempSync(join(tmpdir(), 'chrome-'));
   const child = spawn(chromePath!, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${folder}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const address = await new Promise<string>((resolve, reject) => {
@@ -60,6 +62,8 @@ export async function openPage(url: string, size: { width: number; height: numbe
       socket.send(JSON.stringify({ id, method, params }));
     });
   for (const part of ['Page', 'Runtime', 'Network']) await send(`${part}.enable`);
+  // Saved files go to a folder of their own. Otherwise Chrome may wait for an answer.
+  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: join(folder, 'saved') });
   await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.scale ?? 1, mobile: size.mobile ?? false });
   const ready = new Promise<void>((resolve) => (loaded = resolve));
   await send('Page.navigate', { url });
@@ -73,11 +77,13 @@ export async function openPage(url: string, size: { width: number; height: numbe
   const click = async (x: number, y: number): Promise<void> => {
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   };
+  if (!size.greet) await run(`document.getElementById('welcome').close()`);
   return {
     run,
     click,
     requests,
     errors,
+    saved: join(folder, 'saved'),
     press: async (selector) => {
       const at = await run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: 'nearest' }); const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
       await click(at[0], at[1]);
@@ -92,8 +98,11 @@ export async function openPage(url: string, size: { width: number; height: numbe
     picture: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
     close: async () => {
       const ended = new Promise((resolve) => child.on('exit', resolve));
-      await send('Browser.close').catch(() => undefined);
+      void send('Browser.close').catch(() => undefined);
+      const late = setTimeout(() => child.kill('SIGKILL'), 5000);
       await ended;
+      clearTimeout(late);
+      socket.close();
       rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     },
   };

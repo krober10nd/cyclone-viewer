@@ -1,5 +1,33 @@
 # Surge forcing
 
+`prepare` makes `fort.22` and `fort.15` for a mesh. `export` makes `fort.22` alone.
+
+```
+node src/cli/cyclone.ts prepare data/observations/dorian-2019-track.csv --mesh data/example-mesh/fort.14 --control data/example-mesh/fort.15 --out dorian-run
+```
+
+# Preparing a run
+
+- **Clip.** The track is kept while the storm's center is over the mesh or within 300 km of it
+  (`--buffer`). For a mesh of a whole ocean, give an area instead: `--focus LAT,LON,KM`.
+- **Spin-up.** Calm air while tides ramp up, as long as your `fort.15` says or 10 days, and then
+  5 days to settle (`--tide-ramp`, `--spin-up`). Without tides there is none.
+- **Wind.** It ramps up over half a day (`--wind-ramp`). If 34 knots reach the water of the mesh
+  earlier than that, the storm starts one or more fixes earlier.
+- **End.** When the center leaves the buffer, and at most an hour before the track ends.
+- **In `fort.15`** only these change: NWS and its line, RNDAY, NRAMP, DRAMP, the output times,
+  the nodal factors and arguments of the tides, and the date of netCDF files. Every other
+  line stays as it was. Your own file is never written over.
+- **Two runs** (`--two-runs`): a spin-up that writes a hot start file, and the storm from there.
+  The second can be repeated with other tracks.
+
+Found in ADCIRC's source on the way, and avoided in the files:
+
+- With NWS 20, a `CALM` row that is in force at the first time step makes ADCIRC read the file
+  twice, and stop. So two rows of the storm come first, while the ramp is still at nothing.
+- With NWS 8, rows are placed by date. With NWS 20, hours are counted from where the run
+  starts, also after a hot start, so the second run has a `fort.22` of its own.
+
 `export` writes `fort.22` for the symmetric vortex (meteorological option NWS 8), and with
 `--vortex generalized` for the Generalized Asymmetric Holland Model (NWS 20). The rules come from ADCIRC's
 source at commit 452678a (10 December 2026).

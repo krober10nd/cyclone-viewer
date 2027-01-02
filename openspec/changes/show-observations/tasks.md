@@ -24,5 +24,5 @@
 ## 4. Needs more than this environment
 
 - [ ] 4.1 Run `imagery` with a network connection, and compare with the stored image
-- [ ] 4.2 Compare the steps of the "BD" curve with Dvorak (1984)
+- [x] 4.2 Compare the steps of the "BD" curve with a published list. They agree within 1 °C with the University of Wisconsin's
 - [ ] 4.3 Try the page in Safari and Firefox

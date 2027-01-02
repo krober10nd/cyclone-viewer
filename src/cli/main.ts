@@ -1,10 +1,13 @@
 /** The command line. It reads files, calls the library and prints. No track logic belongs here. */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   AdjustmentError,
   adjustToObservations,
+  describeGain,
+  FIT_TO,
+  type FitTo,
   allValues,
   assessObservations,
   compareWithObservations,
@@ -12,6 +15,7 @@ import {
   composeBestTrack,
   composeCustomFile,
   composeInfrared,
+  ControlError,
   CustomFileError,
   exportGeneralizedForcing,
   exportSymmetricForcing,
@@ -22,15 +26,21 @@ import {
   metresToNauticalMiles,
   MissingIdentityError,
   mpsToKnots,
+  prepareSimulation,
   readAirportReports,
   readBestTrackFile,
+  readControl,
   readCustomFile,
   readInfrared,
   readInfraredReply,
+  readMesh,
   readObservations,
   readSatelliteFixes,
   REPORT_UNITS,
+  SPIN_UP,
+  STORM,
   unknownDiscards,
+  untilMoment,
   validateTrack,
   writeBestTrack,
   writeCustomFile,
@@ -43,6 +53,7 @@ import {
   type ObservationSet,
   type Quantity,
   type Rounding,
+  type SimulationOptions,
   type Track,
   type Vortex,
 } from '../core/index.ts';
@@ -58,6 +69,8 @@ Commands
   compare   Compare a track with buoys, stations and satellite winds
   assess    Judge each observation before it is used
   adjust    Fit a track to them, and write the result
+  prepare   Write fort.22 and fort.15 for a run on a mesh, with dates that fit the
+            storm, the mesh and the ramps
   imagery   Download infrared images of a storm from a public archive
   view      Write the interactive viewer, as one page that needs no network.
             FILE is a track, and can be left out
@@ -68,7 +81,20 @@ Choosing a track
   --use-column NAME        For custom files: use this column where two disagree. Can be repeated
   --averaging MINUTES      For custom files: averaging period of the winds
 
-check, export, compare, assess, adjust, view
+check, export, prepare
+  --mesh PATH              The mesh, fort.14
+  --control PATH           A fort.15 that works with this mesh. It is not changed
+  --out FOLDER             Where to write the new files
+  --buffer KM              The track is clipped where its center is in the mesh or within
+                           this distance of it (usually 300)
+  --focus LAT,LON,KM       Clip at a circle instead of the whole mesh
+  --start TIME, --end TIME When the storm's wind begins and the run ends, if not to be chosen
+  --spin-up DAYS           From the start of the run to that of the storm's wind, in whole days
+  --tide-ramp DAYS         Ramp of the tides (usually that of fort.15, or else 10)
+  --wind-ramp DAYS         Ramp of wind and pressure (usually 0.5)
+  --two-runs               A spin-up that writes a hot start file, and the storm from there
+
+compare, assess, adjust, view
   --vortex NAME            symmetric (usual), or generalized for the Generalized
                            Asymmetric Holland Model
 
@@ -101,6 +127,9 @@ view
   --infrared PATH          Infrared images, from the command imagery
 
 adjust
+  --fit-to WHAT            both (usual), pressure or wind. With pressure, wind follows from it
+                           by the vortex. With wind, central pressure stays. The other is
+                           still compared, as an independent check
   --keep-max-wind          Leave the maximum wind as it is
   --insist                 Write the track even if the check does not support it
   --report PATH            Also write every value with its uncertainty
@@ -140,9 +169,18 @@ const OPTIONS = {
   discard: { type: 'string', multiple: true },
   infrared: { type: 'string' },
   every: { type: 'string' },
+  mesh: { type: 'string' },
+  control: { type: 'string' },
+  buffer: { type: 'string' },
+  focus: { type: 'string' },
+  'spin-up': { type: 'string' },
+  'tide-ramp': { type: 'string' },
+  'wind-ramp': { type: 'string' },
+  'two-runs': { type: 'boolean' },
   'preprocessor-input': { type: 'string' },
   satellites: { type: 'string' },
   'anemometer-height': { type: 'string' },
+  'fit-to': { type: 'string' },
   'keep-max-wind': { type: 'boolean' },
   insist: { type: 'boolean' },
   report: { type: 'string' },
@@ -161,12 +199,16 @@ const COMMANDS: Readonly<Record<string, { run: (path: string, o: Options, io: Ou
   check: { run: check, options: [...CHOICE, 'vortex'] },
   convert: { run: convert, options: [...CHOICE, 'to', 'basin', 'number', 'name', 'out', 'overwrite'] },
   export: { run: exportForcing, options: [...CHOICE, 'start', 'end', 'boundary-layer', 'vortex', 'preprocessor-input', 'out', 'overwrite'] },
+  prepare: {
+    run: prepare,
+    options: [...CHOICE, 'vortex', 'mesh', 'control', 'buffer', 'focus', 'start', 'end', 'spin-up', 'tide-ramp', 'wind-ramp', 'two-runs', 'out', 'overwrite'],
+  },
   compare: { run: compare, options: [...CHOICE, ...OBSERVED] },
   assess: { run: assess, options: [...CHOICE, ...OBSERVED] },
-  view: { run: view, options: ['stations', 'airports', 'satellites', 'infrared', 'vortex', 'discard', 'out', 'overwrite'] },
+  view: { run: view, options: ['stations', 'airports', 'satellites', 'infrared', 'mesh', 'control', 'vortex', 'discard', 'out', 'overwrite'] },
   adjust: {
     run: adjust,
-    options: [...CHOICE, ...OBSERVED, 'keep-max-wind', 'insist', 'report', 'out', 'overwrite'],
+    options: [...CHOICE, ...OBSERVED, 'fit-to', 'keep-max-wind', 'insist', 'report', 'out', 'overwrite'],
   },
 };
 
@@ -233,7 +275,7 @@ function explain(error: unknown, io: Output): number {
     io.err(`${error.message}. Use --basin, --number and --technique`);
     return 1;
   }
-  const expected = [RefusedError, CustomFileError, ForcingError, AdjustmentError, RangeError, SyntaxError];
+  const expected = [RefusedError, ControlError, CustomFileError, ForcingError, AdjustmentError, RangeError, SyntaxError];
   if (expected.some((type) => error instanceof type)) {
     io.err((error as Error).message);
     return 1;
@@ -273,7 +315,7 @@ function timeOption(o: Options, name: OptionName): number | undefined {
 interface Loaded {
   readonly tracks: readonly Track[];
   /** Things the user should know about the file. */
-  readonly notes: readonly string[];
+  readonly notes: string[];
 }
 
 const TRACK_ROW = /^\s*[A-Z]{2}\s*,\s*\w{1,3}\s*,\s*\d{10}\s*,/;
@@ -283,6 +325,28 @@ function readText(path: string): string {
     return readFileSync(path, 'utf8');
   } catch (error) {
     throw new RefusedError(`cannot read ${path}: ${(error as NodeJS.ErrnoException).code ?? 'unknown error'}`);
+  }
+}
+
+/** The lines of a file, without holding all of it as one text. */
+function* linesOfFile(path: string): Generator<string> {
+  let file: number;
+  try {
+    file = openSync(path, 'r');
+  } catch (error) {
+    throw new RefusedError(`cannot read ${path}: ${(error as NodeJS.ErrnoException).code ?? 'unknown error'}`);
+  }
+  try {
+    const part = Buffer.alloc(1 << 22);
+    let rest = '';
+    for (let size = readSync(file, part); size > 0; size = readSync(file, part)) {
+      const lines = (rest + part.toString('latin1', 0, size)).split('\n');
+      rest = lines.pop()!;
+      yield* lines;
+    }
+    if (rest !== '') yield rest;
+  } finally {
+    closeSync(file);
   }
 }
 
@@ -338,9 +402,16 @@ function select(loaded: Loaded, o: Options): Track[] {
   return found;
 }
 
-function selectOne(loaded: Loaded, o: Options): Track {
+function selectOne(loaded: Loaded, o: Options, whole = false): Track {
   const found = select(loaded, o);
-  if (found.length === 1) return found[0]!;
+  if (found.length === 1) {
+    if (whole) return found[0]!;
+    // This looks back at what happened. What lies ahead is a forecast, with errors that are not known here.
+    const { track, removed } = untilMoment(found[0]!, Date.now());
+    if (track.fixes.length === 0) throw new RefusedError('every fix is still to come. This is a hindcast tool, and stops at the current time');
+    if (removed > 0) loaded.notes.push(`${plural(removed, 'fix', 'fixes')} after the current time left out. This is a hindcast tool`);
+    return track;
+  }
   const techniques = [...new Set(found.map((t) => t.identity.technique))];
   if (techniques.length > 1) {
     throw new RefusedError(`the file has ${found.length} tracks. Choose one with --technique: ${techniques.sort().join(', ')}`);
@@ -411,7 +482,7 @@ function vortexOption(o: Options): Vortex {
 function check(path: string, o: Options, io: Output): number {
   const vortex = vortexOption(o);
   const loaded = load(path, o);
-  const track = selectOne(loaded, o);
+  const track = selectOne(loaded, o, true);
   const { findings, fit } = validateTrack(track, vortex);
   io.out(title(track));
   for (const note of loaded.notes) io.out(`Note: ${note}`);
@@ -463,7 +534,7 @@ function convert(path: string, o: Options, io: Output): number {
   const loaded = load(path, o);
   // For a custom file the technique is what to write, because there is nothing to choose from.
   const isCustom = loaded.tracks[0]?.kind === 'custom';
-  const track = isCustom ? loaded.tracks[0]! : selectOne(loaded, o);
+  const track = isCustom ? loaded.tracks[0]! : selectOne(loaded, o, true);
   if (to === 'custom') {
     write(out, composeCustomFile(track), o);
     io.out(`Wrote ${out}: ${title(track)}`);
@@ -519,6 +590,63 @@ function exportForcing(path: string, o: Options, io: Output): number {
   if (forcing.controlLine) io.out(`  at the end        ${forcing.controlLine}`);
   for (const line of describeRoundings(forcing.roundings)) io.out(line);
   for (const notice of forcing.notices) io.out(`Notice: ${notice.message}`);
+  return 0;
+}
+
+function prepare(path: string, o: Options, io: Output): number {
+  const [meshPath, controlPath, folder] = [text(o, 'mesh'), text(o, 'control'), text(o, 'out')];
+  if (!meshPath || !controlPath) throw new UsageError('prepare needs --mesh and --control: a fort.14, and a fort.15 that works with it');
+  if (!folder) throw new UsageError('give the folder to write to with --out');
+  let focus: SimulationOptions['focus'];
+  if (o.focus !== undefined) {
+    const [latitudeDeg, longitudeDeg, km, ...more] = text(o, 'focus')!.split(',').map(Number) as [number, number, number];
+    if (!(Math.abs(latitudeDeg) <= 90 && Math.abs(longitudeDeg) <= 360 && km > 0) || more.length > 0) throw new UsageError('--focus needs latitude, longitude and kilometres, such as 35.2,-75.5,300');
+    focus = { latitudeDeg, longitudeDeg, radiusM: km * 1000 };
+  }
+  const given = <K extends keyof SimulationOptions>(key: K, value: SimulationOptions[K] | undefined): Partial<SimulationOptions> => (value === undefined ? {} : { [key]: value });
+  const loaded = load(path, o);
+  const track = selectOne(loaded, o);
+  const mesh = readMesh(linesOfFile(meshPath));
+  const made = prepareSimulation(track, mesh, readText(controlPath), {
+    vortex: vortexOption(o),
+    runs: o['two-runs'] ? 'two' : 'one',
+    ...given('start', timeOption(o, 'start')),
+    ...given('end', timeOption(o, 'end')),
+    ...given('bufferKm', numberOption(o, 'buffer')),
+    ...given('spinUpDays', numberOption(o, 'spin-up')),
+    ...given('tideRampDays', numberOption(o, 'tide-ramp')),
+    ...given('windRampDays', numberOption(o, 'wind-ramp')),
+    ...given('focus', focus),
+  });
+  const paths = made.files.map((f) => join(folder, f.name));
+  const taken = paths.find((p) => existsSync(p));
+  if (taken && !o.overwrite) throw new RefusedError(`${taken} exists. Use --overwrite to replace it`);
+  if (paths.some((p) => existsSync(p) && realpathSync(p) === realpathSync(controlPath))) throw new RefusedError('the new fort.15 would replace the one given with --control. Choose another folder');
+  made.files.forEach((f, i) => {
+    mkdirSync(dirname(paths[i]!), { recursive: true });
+    write(paths[i]!, f.text, o);
+  });
+  io.out(title(track));
+  for (const note of loaded.notes) io.out(`Note: ${note}`);
+  io.out(`Mesh: ${mesh.longitudeDeg.length} nodes, ${mesh.elements} elements`);
+  const { plan } = made;
+  for (const line of align([
+    ['run starts', show(plan.coldStart), 'calm air'],
+    ['storm starts', show(plan.stormStart), `wind ramps up over ${plan.windRampDays} days`],
+    ['run ends', show(plan.end), `${Number(((plan.end - plan.coldStart) / 86_400_000).toFixed(3))} days in all`],
+  ])) io.out(line);
+  for (const r of plan.reasons) io.out(`  ${r}`);
+  io.out('Changed in fort.15:');
+  for (const c of made.changes.filter((x) => !x.tide)) io.out(`  ${c.name.padEnd(12)}  ${c.from}  ->  ${c.to}`);
+  const tides = new Map(made.changes.flatMap((c) => (c.tide ? [[c.tide, c] as const] : [])));
+  if (tides.size > 0) {
+    const last = (values: string): string => values.split(' ').slice(-2).join(' ');
+    io.out('  Nodal factor and argument of the tides, for the new dates:');
+    for (const [name, c] of tides) io.out(`  ${name.padEnd(12)}  ${last(c.from)}  ->  ${last(c.to)}`);
+  }
+  for (const notice of made.notices) io.out(`Notice: ${notice}`);
+  io.out(`Wrote ${paths.join(', ')}`);
+  if (made.hotStart) io.out(`Run ${SPIN_UP} first. Then put its ${made.hotStart} into ${STORM}, and run that. For another track, only ${STORM} has to be run again`);
   return 0;
 }
 
@@ -588,10 +716,12 @@ function adjust(path: string, o: Options, io: Output): number {
   const out = outputPath(o);
   const report = text(o, 'report') === undefined ? null : outputPath(o, 'report');
   if (report === out) throw new UsageError('--out and --report are the same file');
+  const fitTo = (text(o, 'fit-to') ?? 'both') as FitTo;
+  if (!FIT_TO.includes(fitTo)) throw new UsageError(`--fit-to is ${FIT_TO.join(', ')}, not "${fitTo}"`);
   const { set, options, notes } = observed(o);
   const loaded = load(path, o);
   const track = selectOne(loaded, o);
-  const result = adjustToObservations(track, set, { ...options, maxWind: o['keep-max-wind'] ? 'keep' : 'adjust' });
+  const result = adjustToObservations(track, set, { ...options, fitTo, maxWind: o['keep-max-wind'] ? 'keep' : 'adjust' });
   checkDiscards(track, set, options);
   io.out(title(track));
   for (const note of [...loaded.notes, ...notes]) io.out(`Note: ${note}`);
@@ -617,6 +747,9 @@ function adjust(path: string, o: Options, io: Output): number {
   }
   if (!o['keep-max-wind']) io.out(`The adjusted wind suits ADCIRC's ${options.vortex} vortex. It is not an estimate of intensity.`);
 
+  if (fitTo === 'pressure') io.out(`Fitted to pressure only. ${o['keep-max-wind'] ? "The maximum wind is the track's" : 'The wind follows from it by the gradient wind balance of the vortex'}. Errors of wind below are an independent check`);
+  if (fitTo === 'wind') io.out("Fitted to wind only. Central pressure is the track's. Errors of pressure below are an independent check");
+
   const pair = (before: Misfit, after: Misfit): string =>
     [
       ...(before.pressureHpa === null ? [] : [`pressure ${fixed(before.pressureHpa)} to ${fixed(after.pressureHpa)} hPa`]),
@@ -632,7 +765,7 @@ function adjust(path: string, o: Options, io: Output): number {
       ? 'Nothing was left to check the adjustment with, because there is only one source'
       : result.supported
         ? 'The check supports the adjustment'
-        : 'The check does not support the adjustment: it did not improve sources that were left out';
+        : `The check does not support the adjustment: at sources that were left out, ${describeGain(result)}`;
   io.out(`${verdict}.`);
   if (report) write(report, composeAdjustmentReport(result), o);
   if (result.supported !== true && !o.insist) {
@@ -707,13 +840,17 @@ async function imagery(path: string, o: Options, io: Output, get: Get): Promise<
 function view(path: string, o: Options, io: Output): number {
   const out = outputPath(o);
   const named = (file: string): StartFile => ({ name: basename(file), text: readText(file) });
-  const files = [path, ...(['stations', 'airports', 'satellites', 'infrared'] as const).map((name) => text(o, name) ?? '')].filter((f) => f !== '').map(named);
+  const files = [path, ...(['stations', 'airports', 'satellites', 'infrared', 'mesh', 'control'] as const).map((name) => text(o, name) ?? '')].filter((f) => f !== '').map(named);
   // A fault shows here, and not first in the page.
   if (path) selectOne(load(path, {}), {});
   if (o.stations) readObservations(readText(text(o, 'stations')!));
   if (o.airports) readAirportReports(readText(text(o, 'airports')!));
   if (o.satellites) readSatelliteFixes(readText(text(o, 'satellites')!));
   if (o.infrared) readInfrared(readText(text(o, 'infrared')!));
+  if (o.control && !o.mesh) throw new UsageError('--control needs --mesh');
+  const mesh = o.mesh ? readMesh(linesOfFile(text(o, 'mesh')!)) : null;
+  if (mesh && mesh.longitudeDeg.length > 200_000) throw new RefusedError('the mesh is too large to put into a page. Open it in the viewer instead');
+  if (mesh && o.control) readControl(readText(text(o, 'control')!), mesh);
   const root = new URL('../../', import.meta.url);
   const page = composePage(
     { files, vortex: vortexOption(o), discard: (o.discard as string[] | undefined) ?? [] },

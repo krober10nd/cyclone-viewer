@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -167,3 +167,155 @@ test('Close a group of layers', { skip }, async () => {
   await shown.until(`${width} > ${before + 150}`, 5);
   assert.deepEqual(shown.errors, []);
 });
+
+const fresh = (files: readonly { name: string; text: string }[], use: (p: Page) => Promise<void>, greet = false) => async (): Promise<void> => {
+  const path = join(folder, `${Math.random()}.html`);
+  writeFileSync(path, composePage({ files, vortex: 'symmetric', discard: [] }, readText));
+  const p = await openPage(`file://${path}`, { width: 1400, height: 860, greet });
+  try {
+    await use(p);
+    assert.deepEqual(p.errors, []);
+  } finally {
+    await p.close();
+  }
+};
+const fitted = '!viewer.S.working && viewer.S.adjustment !== null';
+const textOf = (selector: string): string => `document.querySelector(${JSON.stringify(selector)}).textContent`;
+const opening = (files: readonly { name: string; text: string }[]): string => `viewer.open(${JSON.stringify(files)})`;
+const MESH = ['fort.14', 'fort.15'].map((name) => ({ name, text: readText(`data/example-mesh/${name}`) }));
+const HELENE = ['track.dat', 'buoys.csv'].map((end) => ({ name: `helene-2024-${end}`, text: readText(`data/observations/helene-2024-${end}`) }));
+
+test('Steps of a conversion', { skip }, fresh(DORIAN, async (p) => {
+  await p.until(fitted);
+  await p.run(`viewer.S.time = Date.UTC(2019, 8, 6, 12); viewer.pick('41025')`);
+  const steps = await p.run(`[...document.querySelectorAll('#steps .step')].map((e) => e.textContent)`) as string[];
+  assert.match(steps[0]!, /57 kt/);
+  assert.match(steps[1]!, /5 m to 10 m× 1\.08/);
+  assert.match(steps[2]!, /8-minute mean.*× 1\.00.*not scaled/);
+  assert.match(steps[3]!, /Compared61 kt/);
+  // At an airport it is only shown.
+  await p.run(`viewer.pick('MRH')`);
+  assert.match(await p.run(textOf('#steps')), /not fitted.*land/);
+  // For a satellite pass the reason is given in words.
+  const pass = await p.run(`viewer.S.assessed.find((a) => a.name.startsWith('SEN1')).name`);
+  await p.run(`viewer.pick(${JSON.stringify(pass)})`);
+  assert.match(await p.run(textOf('#plot')), /no change for height.*(0\.8928|without change)/);
+  // Fitted to pressure, the wind is not what the fit saw.
+  await p.run(`viewer.S.fitTo = 'pressure'; viewer.pick('41025')`);
+  assert.match(await p.run(textOf('#steps')), /Shown, not fitted/);
+}));
+
+test('Prepare a run in the page', { skip }, fresh([...DORIAN, ...MESH], async (p) => {
+  await p.until(fitted);
+  await p.press('#tabs button[data-v=run]');
+  const shows = async (...words: RegExp[]): Promise<void> => {
+    const text = await p.run(textOf('#panelbody'));
+    for (const w of words) assert.match(text, w);
+  };
+  await shows(/Run starts, calm air2019-08-23 00:00/, /Storm starts2019-09-05 00:00/, /Run ends2019-09-06 23:00/, /fort\.15/, /fort\.22/);
+  await p.run(`(() => { for (const [key, value] of [['buffer', ''], ['spinUp', '20']]) { const e = document.querySelector('[data-run=' + key + ']'); e.value = value; e.dispatchEvent(new Event('change', { bubbles: true })); } })()`);
+  await shows(/Run starts, calm air2019-08-16 00:00/, /Storm starts2019-09-05 00:00/);
+}));
+
+test('First opening', { skip }, fresh([], async (p) => {
+  const open = `document.getElementById('welcome').open`;
+  assert.equal(await p.run(open), true);
+  assert.match(await p.run(textOf('#welcome')), /hindcast tool.*no forecast/);
+  await p.press('#welcome [data-welcome=close]');
+  assert.equal(await p.run(open), false);
+  await p.run(`void location.reload()`);
+  await new Promise((r) => setTimeout(r, 300));
+  await p.until(`typeof viewer !== 'undefined'`);
+  assert.equal(await p.run(open), false);
+  await p.press('#help');
+  assert.equal(await p.run(open), true);
+}, true));
+
+test('Guided demonstration', { skip }, fresh(HELENE, async (p) => {
+  await p.until(fitted);
+  await p.run(`viewer.toggle('42036'); viewer.S.keepWind = true`);
+  const own = await p.run(`JSON.stringify(viewer.S.adjustment.values)`);
+  await p.press('#help');
+  await p.press('#welcome [data-welcome=demo]');
+  await p.until(fitted, 90);
+  const titles: string[] = [];
+  for (let card = 1; card <= 7; card++) {
+    assert.match(await p.run(textOf('#tour')), new RegExp(`${card} of 7`));
+    titles.push(await p.run(textOf('#tour b')));
+    const [width, height] = await p.run(`(() => { const b = document.querySelector('.pointed').getBoundingClientRect(); return [b.width, b.height]; })()`);
+    assert.ok(width > 20 && height > 10, titles.at(-1)!);
+    assert.equal(await p.run(`viewer.S.track.identity.name`), 'DORIAN');
+    await p.press('#tour .primary');
+  }
+  assert.equal(new Set(titles).size, 7);
+  assert.equal(await p.run(`viewer.S.track.identity.name`), 'HELENE');
+  assert.deepEqual(await p.run(`[[...viewer.S.discard], viewer.S.keepWind, viewer.S.demo]`), [['42036'], true, false]);
+  assert.equal(await p.run(`JSON.stringify(viewer.S.adjustment.values)`), own);
+}));
+
+/** What the page gives when Save is pressed. */
+const savedBy = (p: Page): Promise<string> => p.run(`viewer.composeProject(viewer.snapshot())`);
+
+test('Save and resume', { skip }, async () => {
+  let [saved, values] = ['', ''];
+  await fresh([...DORIAN, ...MESH], async (p) => {
+    await p.until(fitted);
+    await p.run(`viewer.toggle('41004'); viewer.S.fitTo = 'pressure'; viewer.fit()`);
+    await p.until(fitted);
+    await p.press('#save');
+    assert.match(await p.run(textOf('#message')), /Saved the project/);
+    const path = join(p.saved, 'dorian.cyclone.json');
+    for (let i = 0; i < 50 && !existsSync(path); i++) await new Promise((r) => setTimeout(r, 100));
+    [saved, values] = [readFileSync(path, 'utf8'), await p.run(`JSON.stringify(viewer.S.adjustment.values)`)];
+    // The browser keeps it as well.
+    await p.until(`(localStorage.getItem('cyclone-viewer-last') ?? '').includes('DORIAN')`, 5);
+  })();
+  await fresh([], async (p) => {
+    await p.run(opening([{ name: 'dorian.cyclone.json', text: saved }]));
+    assert.equal(await p.run(`viewer.S.working`), false);
+    assert.equal(await p.run(`JSON.stringify(viewer.S.adjustment.values)`), values);
+    assert.deepEqual(await p.run(`[[...viewer.S.discard], viewer.S.fitTo, viewer.S.opened.length, viewer.S.mesh.elements]`), [['41004'], 'pressure', 7, 936]);
+    await p.press('#tabs button[data-v=adjust]');
+    const panel = await p.run(textOf('#panelbody'));
+    assert.match(panel, /supports this adjustment/);
+    assert.doesNotMatch(panel, /changed since this fit|New since/);
+    // A damaged file changes nothing.
+    await p.run(opening([{ name: 'bad.json', text: saved.slice(0, 5000) }]));
+    assert.match(await p.run(textOf('#message')), /damaged/);
+    assert.equal(await p.run(`viewer.S.track.identity.name`), 'DORIAN');
+  })();
+});
+
+test('Observations that arrive later', { skip }, async () => {
+  const [head, ...rows] = DORIAN[1]!.text.trimEnd().split('\n');
+  const late = (row: string): boolean => /^(41025|41064),/.test(row);
+  const part = (name: string, keep: (row: string) => boolean) => ({ name, text: [head, ...rows.filter(keep)].join('\n') });
+  let saved = '';
+  await fresh([DORIAN[0]!, part('first.csv', (r) => !late(r)), DORIAN[3]!], async (p) => {
+    await p.until(fitted);
+    saved = await savedBy(p);
+  })();
+  await fresh([], async (p) => {
+    await p.run(opening([{ name: 'p.json', text: saved }]));
+    await p.run(opening([part('second.csv', late)]));
+    await p.press('#tabs button[data-v=adjust]');
+    assert.match(await p.run(textOf('#panelbody')), /New since your last fit:.*from 41025, 41064/);
+    await p.press('#fit');
+    await p.until(fitted);
+    assert.match(await p.run(textOf('#panelbody')), /The new data changed the storm/);
+    // The same file again brings nothing new.
+    await p.run(opening([part('second.csv', late)]));
+    assert.doesNotMatch(await p.run(textOf('#panelbody')), /New since your last fit/);
+  })();
+});
+
+test('Nothing ahead of now', { skip }, fresh([], async (p) => {
+  const day = 86_400_000;
+  const at = (t: number): string => new Date(t).toISOString().slice(0, 13).replace('T', ' ') + ':00';
+  const now = Date.now();
+  const rows = [-3, -2, -1, 2].map((d, i) => `X,${at(now + d * day)},${25 + i},${-75 - i},40,980,40`);
+  await p.run(opening([{ name: 'x.csv', text: ['name,datetime_utc,latitude,longitude,maximum_sustained_wind_kt,minimum_pressure_hpa,radius_of_maximum_winds_nm', ...rows].join('\n') }]));
+  assert.equal(await p.run(`viewer.S.track.fixes.length`), 3);
+  assert.match(await p.run(textOf('#message')), /Left out 1 fix after the current time/);
+  assert.match(await p.run(textOf('#hind')), /^Hindcast/);
+}));

@@ -4,15 +4,15 @@
  * Station readings and satellite passes become the same thing here: a source, with some observed
  * values and a way to calculate them from a track.
  */
-import { fieldMaker, stateAt, strongestInQuadrant, type Field, type FieldMaker } from '../adcirc/field.ts';
+import { fieldMaker, fixesOf, stateAt, strongestInQuadrant, type Field, type FieldMaker } from '../adcirc/field.ts';
 import type { GeneralizedFix } from '../adcirc/generalized.ts';
 import { intervalOf, ONE_TO_TEN_MINUTES, type VortexOptions } from '../adcirc/vortex.ts';
-import { continuousLongitudes } from '../geometry.ts';
-import { allValues, RADIUS_QUANTITIES, revertOrigin, type Track } from '../track.ts';
+import { revertOrigin, type Track } from '../track.ts';
 import { knotsToMps, metresToNauticalMiles, MS_PER_HOUR } from '../units.ts';
-import { LIMITS, type Vortex } from '../validate.ts';
+import { type Vortex } from '../validate.ts';
 import type { FixLeftOut, Pass, PassValue, SatelliteFixes } from './fixes.ts';
-import { factorTo10M, type LeftOut, type Observations } from './read.ts';
+import type { LeftOut, Observations } from './read.ts';
+import { convertWind } from './wind.ts';
 
 /**
  * Expected errors, as one standard deviation, and rules for using readings. Agreed first guesses, apart
@@ -156,22 +156,7 @@ export function prepare(given: Track, observed: ObservationSet, options: Compare
     throw new AdjustmentError("the boundary layer factor of ADCIRC's generalized vortex is fixed at 0.9");
   }
   const field = fieldMaker(vortex, { ...options, averagingMinutes: minutes });
-  const hourly = track.fixes.flatMap((fix, i) => (fix.time % MS_PER_HOUR === 0 ? [i] : []));
-  const values = allValues(track);
-  const positions = continuousLongitudes(
-    hourly.map((i) => ({ latitudeDeg: values[i]!.latitudeDeg!, longitudeDeg: values[i]!.longitudeDeg! })),
-  );
-  const fixes = hourly.map((i, k): GeneralizedFix => {
-    const pressure = values[i]!.centralPressureHpa;
-    return {
-      ...positions[k]!,
-      time: track.fixes[i]!.time,
-      maxWindMps: values[i]!.maxWindMps ?? NaN,
-      centralPressureHpa: pressure !== null && pressure < LIMITS.symmetricBackgroundHpa ? pressure : NaN,
-      maxWindRadiusM: values[i]!.maxWindRadiusM ?? NaN,
-      radiiM: RADIUS_QUANTITIES.map((q) => values[i]![q] ?? 0),
-    };
-  });
+  const { hourly, fixes } = fixesOf(track);
   for (let k = 1; k < fixes.length; k++) {
     if (!(fixes[k]!.time > fixes[k - 1]!.time)) throw new AdjustmentError('the fixes are not in order of time');
   }
@@ -244,12 +229,11 @@ function stationSources(
       continue;
     }
     let wind: Used['wind'] = null;
-    const height = reading.heightM ?? usualHeight;
-    if (reading.wind && reading.onLand) drop('wind', 'measured on land, where the wind is weaker than over the sea');
-    else if (reading.wind && height === null) drop('wind', 'the height of the instrument is not known');
-    else if (reading.wind) {
-      const speed = reading.wind.speedMps * factorTo10M(height!);
-      const from = (reading.wind.fromDeg * Math.PI) / 180;
+    const steps = convertWind(reading, usualHeight);
+    if (steps?.unused) drop('wind', steps.unused);
+    else if (steps) {
+      const speed = steps.speedMps;
+      const from = (steps.fromDeg * Math.PI) / 180;
       wind = { east: -speed * Math.sin(from), north: -speed * Math.cos(from) };
     }
     if (reading.pressureHpa === null && !wind) continue;

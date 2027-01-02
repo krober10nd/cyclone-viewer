@@ -1,6 +1,6 @@
 # Roadmap
 
-Each row is one OpenSpec change. Version 1.0.0 is changes 1 to 5.
+Each row is one OpenSpec change. Version 2.0.0 is changes 1 to 7. The application of 2025 was version 1.
 
 | Order | Change | Result | State |
 |---|---|---|---|
@@ -9,9 +9,11 @@ Each row is one OpenSpec change. Version 1.0.0 is changes 1 to 5.
 | 3 | `adjust-to-observations` | Track corrected toward gauge wind and pressure, then satellite winds, with uncertainty, for the symmetric vortex | Built, in review. Tried on Dorian 2019, Ike 2008 and Helene 2024 |
 | 4 | `support-generalized-holland` | Export, wind calculation and adjustment for the Generalized Asymmetric Holland Model | Built, in review. Still to be tried in ADCIRC |
 | 5 | `show-observations` | Viewer on a globe, working offline: observations by convention, first judgment, time series, infrared images, and the wind field before and after | Built, in review |
-| 6 | `build-map-editor` | Edit tracks in the viewer: select, drag, undo. Then `legacy/` is removed | Planned |
-| 7 | `browse-forecasts` | Forecast files by start time and model, including ensembles | Planned |
-| 8 | `add-reference-layers` | Shapefile, GeoJSON and KML overlays with time-matched points | Planned |
+| 6 | `prepare-simulation` | `fort.22` and `fort.15` for a mesh, with the track clipped to it and time for the ramps | Built, in review. Still to be tried in ADCIRC |
+| 7 | `guide-and-resume` | Projects that can be resumed, what new observations change, fitting to pressure or wind alone, visible conversions, a demonstration, and a limit at the current time | Built, in review |
+| 8 | `build-map-editor` | Edit tracks in the viewer: select, drag, undo. Then `legacy/` is removed | Planned |
+| 9 | `browse-forecasts` | Forecast files by start time and model, including ensembles. Until then the tool stops at the current time | Planned |
+| 10 | `add-reference-layers` | Shapefile, GeoJSON and KML overlays with time-matched points | Planned |
 
 Later candidates: families of perturbed tracks drawn from the adjustment's uncertainty,
 and adjustment to water levels using surge model runs.
@@ -39,7 +41,7 @@ Source: `src/nws08.F90` at commit 452678a (10 December 2026).
 
 Taken over from the November 2025 `refactor` branch: play, pause, a position slider and speeds
 of 0.5, 1, 2 and 4. In the viewer it runs through the valid times of a track and stops at the
-end. Change 7 uses it for whole forecast files.
+end. Change 9 uses it for whole forecast files.
 
 ## Dependencies
 
@@ -51,8 +53,8 @@ The 2025 application declared three packages and loaded five libraries from the 
 | Electron, electron-packager | Desktop window | Removed. The page opens in any browser |
 | Vite and its helpers (`refactor`) | Building and serving | Not needed. The TypeScript compiler already writes browser modules |
 | PapaParse | Comma-separated files | Replaced by the library's own reader |
-| shpjs | Shapefiles | Change 8: a small reader for points, lines and polygons |
-| html2canvas, easyPrint | Map screenshot | Change 6: the browser's own canvas export |
+| shpjs | Shapefiles | Change 10: a small reader for points, lines and polygons |
+| html2canvas, easyPrint | Map screenshot | Change 8: the browser's own canvas export |
 | Leaflet | Map | Replaced by a globe that is drawn directly, in change 5 |
 
 Decided on 1 January 2027: a page that works offline in a browser is enough.
@@ -63,14 +65,14 @@ that allow it. If a real desktop window is needed later, it can wrap the same fo
 
 | Feature | Plan |
 |---|---|
-| Custom, best-track and forecast loading | Changes 1, 5 and 7 |
-| Dragging position and radii, parameter sliders | Change 6 |
-| Saffir-Simpson and Australian scales, unit switch, basemaps | Change 6 |
+| Custom, best-track and forecast loading | Changes 1, 5 and 9 |
+| Dragging position and radii, parameter sliders | Change 8 |
+| Saffir-Simpson and Australian scales, unit switch, basemaps | Change 8 |
 | Keyboard shortcuts | Change 5 |
-| Automatic pressure when wind is edited | Change 6, off unless chosen |
-| Map screenshot, saved view | Change 6 |
-| Time slider from the `refactor` branch | Changes 5 and 7 |
-| Shapefile, GeoJSON and KML layers | Change 8 |
+| Automatic pressure when wind is edited | Change 8, off unless chosen |
+| Map screenshot, saved view | Change 8 |
+| Time slider from the `refactor` branch | Changes 5 and 9 |
+| Shapefile, GeoJSON and KML layers | Change 10 |
 | Desktop window | Dropped for a page that works offline, change 5 |
 | GeoPackage layers | Dropped: the library was never loaded, so it never worked |
 | Isochrone rings, hours 1 to 6 | Undecided: they assume the present speed in any forward direction |

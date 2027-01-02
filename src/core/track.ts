@@ -189,6 +189,29 @@ export function selectFixes(track: Track, fixIndexes: readonly number[]): Track<
   };
 }
 
+/**
+ * A track up to a moment, for a tool that looks back. Later fixes are forecasts. The source is kept, because
+ * both formats hold one entry for each fix.
+ */
+export function untilMoment<S>(track: Track<S>, moment: number): { readonly track: Track<S>; readonly removed: number } {
+  const kept = track.fixes.flatMap((f, i) => (f.time <= moment ? [i] : []));
+  const removed = track.fixes.length - kept.length;
+  if (removed === 0) return { track, removed };
+  const source = track.source as { rows?: readonly unknown[]; lines?: readonly unknown[]; lineOfFix?: readonly number[] } | null;
+  let cut: object | null = source;
+  if (source?.rows) cut = { ...source, rows: kept.map((i) => source.rows![i]) };
+  else if (source?.lines && source.lineOfFix) {
+    const gone = new Set(source.lineOfFix.filter((_, i) => track.fixes[i]!.time > moment));
+    const before = (line: number): number => [...gone].filter((g) => g < line).length;
+    cut = {
+      ...source,
+      lines: source.lines.filter((_, line) => !gone.has(line)),
+      lineOfFix: kept.map((i) => source.lineOfFix![i]! - before(source.lineOfFix![i]!)),
+    };
+  }
+  return { track: { ...selectFixes(track, kept), source: cut as S }, removed };
+}
+
 export function radiiOf(values: Values, threshold: Threshold): QuadrantRadii | null {
   const radii = QUADRANTS.map((q) => values[radiusQuantity(threshold, q)]);
   return radii.every((r) => r === null) ? null : (radii as unknown as QuadrantRadii);

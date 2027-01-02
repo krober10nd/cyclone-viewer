@@ -6,7 +6,7 @@ import type { Rounding } from '../best-track/write.ts';
 import { allValues, listChanges, RADIUS_QUANTITIES, selectFixes, type Track, type Values } from '../track.ts';
 import { metresToNauticalMiles, mpsToKnots, MS_PER_HOUR } from '../units.ts';
 import { LIMITS } from '../validate.ts';
-import { chooseFixes, composeRows, ForcingError, show, type Notice, type NoticeKind, type RunPeriod } from './forcing.ts';
+import { checkColdStart, chooseFixes, composeRows, ForcingError, show, type Notice, type NoticeKind, type RunPeriod } from './forcing.ts';
 import { composeGeneralized, readGeneralizedForcing, readTrackRows, withHours, type TrackRow } from './generalized-file.ts';
 import { solveGeneralized, type GeneralizedFix, type SolvedFix } from './generalized.ts';
 
@@ -39,10 +39,12 @@ export function exportGeneralizedForcing(track: Track, period: RunPeriod = {}): 
     );
   }
   const { start, end, chosen, notices: found } = chooseFixes(track, period, 'generalized');
+  const coldStart = period.coldStart ?? start;
+  checkColdStart(period.coldStart, start);
   const part = selectFixes(track, chosen);
   const values = allValues(part);
-  const hours = part.fixes.map((fix) => (fix.time - start) / MS_PER_HOUR);
-  if (hours.at(-1)! > 999) throw new ForcingError('period', 'the file has room for 999 hours');
+  const hours = part.fixes.map((fix) => (fix.time - coldStart) / MS_PER_HOUR);
+  if (hours.at(-1)! > 999) throw new ForcingError('period', 'the file has room for 999 hours from the start of the run');
   values.forEach((v, i) => {
     if (i > 0 && Math.abs(v.longitudeDeg! - values[i - 1]!.longitudeDeg!) > 180) {
       throw new ForcingError('date-line', `the track crosses the date line before ${show(part.fixes[i]!.time)}, which ADCIRC cannot follow`);
@@ -55,7 +57,7 @@ export function exportGeneralizedForcing(track: Track, period: RunPeriod = {}): 
   const given = rows.map((group): GeneralizedFix => {
     const first = group[0]!;
     return {
-      time: start + first.hours * MS_PER_HOUR,
+      time: coldStart + first.hours * MS_PER_HOUR,
       latitudeDeg: first.latitudeTenths / 10,
       longitudeDeg: first.longitudeTenths / 10,
       maxWindMps: (first.windKt * 1852) / 3600,
@@ -70,8 +72,9 @@ export function exportGeneralizedForcing(track: Track, period: RunPeriod = {}): 
     if (numbers.length > 0 && numbers.every((n) => Number.isFinite(n) && n >= 0 && n < 1000) && s.rows.every((r) => r.vortexWindKt.every((w) => w > 0))) return;
     throw new ForcingError('profile', `${show(s.fix.time)}: no vortex fits this wind, pressure and motion. ADCIRC would continue with wrong winds`);
   });
-  const text = composeGeneralized(rows, solved);
-  const fixes = readBack(text, start, solved);
+  const finished = composeGeneralized(rows, solved);
+  const fixes = readBack(finished, coldStart, solved);
+  const text = (coldStart < start ? calmRows(finished, coldStart, start) : '') + finished;
 
   const notices: Notice[] = [...found];
   const note = (kind: NoticeKind, message: string): number => notices.push({ kind, message });
@@ -115,7 +118,7 @@ export function exportGeneralizedForcing(track: Track, period: RunPeriod = {}): 
     );
   }
 
-  const d = new Date(start).toISOString();
+  const d = new Date(coldStart).toISOString();
   return {
     text,
     trackText,
@@ -123,10 +126,31 @@ export function exportGeneralizedForcing(track: Track, period: RunPeriod = {}): 
     start,
     end,
     windLine: `${d.slice(0, 4)} ${d.slice(5, 7)} ${d.slice(8, 10)} ${d.slice(11, 13)} 1 0.9 1`,
-    runDays: (end - start) / (24 * MS_PER_HOUR),
+    runDays: (end - coldStart) / (24 * MS_PER_HOUR),
     notices,
     roundings: composed.roundings,
   };
+}
+
+/**
+ * Rows for calm air until the first fix. ADCIRC calls for calm air with the word CALM, but its generalized
+ * vortex fails if that is in force when it is first called: NWS20GET then reads the whole file again at the
+ * next time step. So the storm stands still for an hour first. That hour needs a ramp that is zero.
+ */
+function calmRows(finished: string, coldStart: number, start: number): string {
+  const row = finished.slice(0, finished.indexOf('\n') + 1);
+  const hours = (start - coldStart) / MS_PER_HOUR;
+  return ['BEST', 'BEST', 'CALM']
+    .slice(0, Math.min(3, hours))
+    .map((technique, k) => {
+      const d = new Date(coldStart + k * MS_PER_HOUR).toISOString();
+      // Counts from 997 differ from those of the fixes, which begin at 1.
+      return (
+        `${row.slice(0, 8)}${d.slice(0, 4)}${d.slice(5, 7)}${d.slice(8, 10)}${d.slice(11, 13)}${row.slice(18, 24)}${technique},${String(k).padStart(4)},` +
+        `${row.slice(34, 161)} ${997 + k},    1${row.slice(171)}`
+      );
+    })
+    .join('');
 }
 
 function times(list: readonly SolvedFix[]): string {

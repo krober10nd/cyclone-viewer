@@ -22,7 +22,8 @@ downloaded directly. Replace them with direct downloads when possible.
 5. [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/request/download.phtml), airport weather reports: Cape Hatteras (HSE), Wilmington (ILM) and Beaufort (MRH)
 6. [GridSat-B1](https://www.ncei.noaa.gov/products/gridded-geostationary-brightness-temperature), National Centers for Environmental Information
 
-- Buoy winds are 8-minute averages as measured, not adjusted to 10 m.
+- Buoy winds are 8-minute averages as measured, not adjusted to 10 m. `wind_averaging_minutes`
+  is the National Data Buoy Center's standard for buoys, and blank for the platform.
 - **`anemometer_height_m` is assumed for every buoy**: 5 m, and 10 m for 42001. The 122 m of
   the platform 42361 is from the National Hurricane Center's report on Ike.
 - 42047 reports every half hour. Only the readings on the hour are here.

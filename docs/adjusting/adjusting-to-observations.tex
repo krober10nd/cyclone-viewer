@@ -10,7 +10,7 @@
 \newcommand{\vect}[1]{\mathbf{#1}}
 \hypersetup{pdftitle={Adjusting hurricane tracks to observations}}
 \title{\vspace{-3em}\textbf{Adjusting hurricane tracks to observations}\\[4pt]\large Method and evidence, Cyclone Viewer}
-\author{}\date{\vspace{-3em}Version 1.0.0, 1 January 2027}
+\author{}\date{\vspace{-3em}Version 2.0.0, 1 January 2027}
 \begin{document}\maketitle\vspace{-1.5em}
 
 \section{Summary}
@@ -97,7 +97,8 @@ Each observation depends on three fixes at most, so its derivatives are cheap di
 \begin{itemize}
 \item \textbf{Pressure} is compared directly, with an expected error of 1~hPa.
 \item \textbf{Wind} is first brought to 10~m by the logarithmic law over the sea, with a roughness of 1~mm. A reading at 5~m is raised by 8~percent, and one at 122~m is lowered by 21~percent. East and north components are compared separately, so direction counts. The expected error is 2.5~m/s or 10~percent, whichever is larger.
-\item \textbf{Averaging.} Buoy winds are 8-minute averages \cite{ndbc} and are compared with the vortex's 10-minute wind unchanged.
+\item \textbf{Averaging.} Buoy winds are 8-minute averages \cite{ndbc}. They are not scaled to 10~minutes, because averages over different periods at a fixed time estimate the same mean wind, and shorter ones only scatter more \cite{harper}. What lies above the mean is the \emph{highest} such average within a period. If a file says that its winds are of that kind, they are divided by the factor at sea of the World Meteorological Organization's guidance: 1.05 for the highest minute in ten \cite{harper}.
+\item \textbf{Both steps are shown} in the viewer for every reading that is clicked: as measured, the factor for height, the factor for averaging, and the wind that is compared.
 \end{itemize}
 
 Left out, and listed with a reason: implausible values and codes such as 9999; winds without a known instrument height; winds that repeat exactly; pressures more than 20~hPa below the storm's center; and readings more than 300~km from the center, where other weather matters more.
@@ -236,6 +237,27 @@ Ike & errors added & 28 km & 8.5 \% & 6.7 hPa & 37 \%\\
 
 \textbf{Wind radii are hard to correct.} The same trial with the generalized vortex, with errors of 30~percent in the radii of each quadrant, gives the same picture for position and maximum wind. But the radii stay almost as wrong as they were: 26~percent with Helene's satellite passes, 30~percent with Ike's stations, and 35~percent with Dorian's buoys. So trust adjusted radii only where a satellite saw them, and read their stated uncertainty.
 
+\subsection{Fitting to pressure or to wind alone}
+
+Some analysts fit pressure and derive the wind from it. In favor: barometers are more reliable than anemometers in high seas, and one pressure reflects the whole storm. Against: the wind is right only as far as the vortex's pressure profile is. The user can choose. What is not fitted is still compared, which makes it an independent test.
+
+\begin{table}[H]\small\centering
+\caption{Errors at sources left out of the fit, in hPa and knots, with the symmetric vortex, stations and satellite passes. Bold: the fit never saw this quantity at any source.}
+\begin{tabular}{@{}lccccc@{}}\toprule
+Storm & Official track & Both & Pressure only & Pressure only, & Wind only\\
+ & & & & maximum wind kept & \\\midrule
+Dorian & 5.3, 14.0 & 2.4, 11.6 & 2.4, \textbf{10.6} & 3.2, \textbf{14.5} & \textbf{3.7}, 12.6\\
+Ike & 5.6, 15.4 & 4.3, 10.0 & 5.5, \textbf{12.7} & 5.3, \textbf{16.4} & \textbf{5.5}, 12.6\\
+Helene & 8.5, 10.3 & 8.4, 9.7 & 7.9, \textbf{10.7} & 7.9, \textbf{10.4} & \textbf{8.5}, 10.7\\\bottomrule
+\end{tabular}
+\end{table}
+
+Wind from pressure was better than the official track's wind for Dorian and Ike, and not for Helene. Fitting pressure while keeping the official maximum wind made wind worse in all three. Fitting both is the usual choice here, and three storms do not settle the debate.
+
+\section{When new observations arrive}
+
+A fit gives each value an uncertainty. When new observations have been added and the track is fitted again, a value that moved by more than its earlier uncertainty is called a meaningful change, and the surge run is worth repeating. This bar is low on purpose, because a false alarm costs only one more run. Fits are compared only if they use the same vortex and the same quantities.
+
 \section{Limits}
 
 \begin{enumerate}
@@ -252,7 +274,7 @@ Ike & errors added & 28 km & 8.5 \% & 6.7 hPa & 37 \%\\
 \item \textbf{Symmetric vortex:} 50 reference values were calculated by running the text of ADCIRC's own source (commit 452678a), translated line by line by a script. The largest difference is $10^{-14}$~m/s.
 \item \textbf{Generalized vortex:} the text of \texttt{aswip} and of the model's own routine was run the same way on Helene, Milton, Beryl and a made-up southern storm. Of 111 rows, 110 are identical and one differs by 0.0013~knots. At 5202 places and times, winds agree to $10^{-11}$~m/s when the finished file is read, and to 0.0002~m/s when it is calculated here.
 \item \textbf{Fit:} separate code, in another language and with another way of taking derivatives, gives the same Dorian track to within 0.05~knots and nautical miles with the symmetric vortex. There is no second code for the generalized fit.
-\item \textbf{Tests:} every requirement has a test, and 31 deliberate faults in the code were each caught by one.
+\item \textbf{Tests:} every requirement has a test, and 48 deliberate faults in the code are each caught by one. Two of them were missed at first, and a test was added for each.
 \end{itemize}
 
 \section{Settings}
@@ -279,6 +301,7 @@ node src/cli/cyclone.ts adjust track.dat --stations buoys.csv --airports reports
 
 \begin{thebibliography}{99}\small\setlength{\itemsep}{1pt}\raggedright
 \bibitem{ndbc} National Data Buoy Center, measurement descriptions. \url{https://www.ndbc.noaa.gov/obsdes.shtml}
+\bibitem{harper} Harper, Kepert and Ginger (2010), Guidelines for converting between various wind averaging periods in tropical cyclone conditions. World Meteorological Organization, TD 1555. \url{https://www.systemsengineeringaustralia.com.au/download/WMO_TC_Wind_Averaging_27_Aug_2010.pdf}
 \bibitem{fdeck} Naval Research Laboratory, format of fix files. \url{https://science.nrlmry.navy.mil/atcf/docs/database/new/newfdeck.txt}
 \bibitem{starihc} Jackson, Ruff and Helfrich (2022), The use of synthetic aperture radar for tropical cyclone observation. \url{https://www.weather.gov/media/nws/IHC2022/SARforTropicalCyclones_IHC.pdf}
 \bibitem{star} Synthetic aperture radar tropical winds, Center for Satellite Applications and Research. \url{https://www.star.nesdis.noaa.gov/socd/mecb/sar/sarwinds_tropical.php}

@@ -5,6 +5,7 @@ import {
   allValues,
   compareWithObservations,
   composeAdjustmentReport,
+  describeGain,
   generalizedAt,
   listChanges,
   RADIUS_QUANTITIES,
@@ -13,6 +14,7 @@ import {
   revertOrigin,
   solveGeneralized,
   vortexAt,
+  type Adjustment,
   type Observations,
   type Quantity,
   type Track,
@@ -270,4 +272,36 @@ test('Sources in another order', () => {
   assert.equal(back.readings[0]!.station, '41064');
   const [a, b] = [dorian.stations, back].map((stations) => adjustToObservations(dorian.track, { stations }, { check: false }).values);
   a!.forEach((v, i) => near(b![i]!.to, v.to, 1e-6 * Math.abs(v.to)));
+});
+
+const moved = (o: Observations, change: (r: Observations['readings'][number]) => Partial<Observations['readings'][number]>): Observations => ({ ...o, readings: o.readings.map((r) => ({ ...r, ...change(r) })) });
+const results = (a: Adjustment) => a.values.map((v) => [v.time, v.quantity, v.to]);
+
+test('Pressure alone', () => {
+  const { track, stations, satellites } = storm('dorian-2019');
+  const a = adjustToObservations(track, { stations, satellites }, { fitTo: 'pressure' });
+  const gale = moved(stations, (r) => ({ wind: r.wind && { fromDeg: r.wind.fromDeg, speedMps: r.wind.speedMps * 0.9 } }));
+  assert.deepEqual(results(a), results(adjustToObservations(track, { stations: gale }, { fitTo: 'pressure', check: false })));
+  assert.ok(a.checkAfter.windMps! < 0.85 * a.checkBefore.windMps!);
+  assert.ok(a.checkAfter.pressureHpa! < 0.6 * a.checkBefore.pressureHpa!);
+  // A satellite pass has no pressure. It is compared, and never used.
+  assert.ok(a.check.some((c) => c.satellite));
+  assert.equal(a.track.edits.some((e) => /ASCT|SEN1/.test(e.reason)), false);
+  assert.throws(() => adjustToObservations(track, { satellites }, { fitTo: 'pressure' }), /no usable pressure/);
+});
+
+test('Wind alone', () => {
+  const { track, stations, satellites } = storm('dorian-2019');
+  const a = adjustToObservations(track, { stations, satellites }, { fitTo: 'wind', check: false });
+  const high = moved(stations, (r) => ({ pressureHpa: r.pressureHpa === null ? null : r.pressureHpa + 3 }));
+  assert.deepEqual(results(a), results(adjustToObservations(track, { stations: high, satellites }, { fitTo: 'wind', check: false })));
+  assert.equal(a.values.some((v) => v.quantity === 'centralPressureHpa'), false);
+  assert.ok(a.values.some((v) => v.quantity === 'maxWindMps' && v.to !== v.from));
+});
+
+test('Pressure alone with the maximum wind kept', () => {
+  const { track, stations, satellites } = storm('dorian-2019');
+  const a = adjustToObservations(track, { stations, satellites }, { fitTo: 'pressure', maxWind: 'keep' });
+  assert.equal(a.supported, false);
+  assert.equal(describeGain(a), 'pressure improved and wind got worse');
 });

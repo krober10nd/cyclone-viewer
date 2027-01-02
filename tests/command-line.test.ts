@@ -160,13 +160,14 @@ test('the program itself returns the exit code and uses standard error', () => {
   assert.match(result.stderr, /^the track is not fit/);
 });
 
-test('every command in the README runs', () => {
-  const lines = readText('README.md').split('\n').filter((line) => line.startsWith('node src/cli/cyclone.ts '));
-  assert.ok(lines.length >= 4);
+test('every command in the README and the guides runs', () => {
+  const lines = ['README.md', 'docs/user-guide.md', 'docs/surge-forcing.md'].flatMap((f) => readText(f).split('\n')).filter((line) => line.startsWith('node src/cli/cyclone.ts '));
+  assert.ok(lines.length >= 8);
+  let n = 0;
   for (const line of lines) {
     const args = line.split(/\s+/).slice(2).map((a) => (a.startsWith('data/') ? root + a : a));
     const out = args.indexOf('--out');
-    if (out >= 0) args[out + 1] = join(folder, `readme-${args[out + 1]}`);
+    if (out >= 0) args[out + 1] = join(folder, `readme-${n++}-${args[out + 1]}`);
     const { code, err } = run(...args);
     assert.equal(err, '', line);
     assert.ok(code === 0 || args[0] === 'check', line);

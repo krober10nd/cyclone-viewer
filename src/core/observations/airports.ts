@@ -13,6 +13,8 @@ const NEEDED = ['station', 'valid', 'lon', 'lat', 'drct', 'sknt', 'mslp'] as con
 
 /** Airport instruments stand 10 m above the ground. */
 const HEIGHT_M = 10;
+/** Reports give a 2-minute average. */
+const AVERAGING_MINUTES = 2;
 
 export function readAirportReports(text: string): Observations {
   // Lines that begin with # describe the download.
@@ -74,6 +76,8 @@ export function readAirportReports(text: string): Observations {
       station, time, line, ...place, pressureHpa, wind,
       gustMps: gust === null ? null : knotsToMps(gust),
       heightM: HEIGHT_M,
+      averagingMinutes: AVERAGING_MINUTES,
+      windHighest: false,
       onLand: true,
     });
   }

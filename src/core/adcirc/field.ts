@@ -1,6 +1,8 @@
 /** One way to ask either of ADCIRC's vortices for wind and pressure. */
-import type { Position } from '../geometry.ts';
-import type { Vortex } from '../validate.ts';
+import { continuousLongitudes, type Position } from '../geometry.ts';
+import { allValues, RADIUS_QUANTITIES, type Track } from '../track.ts';
+import { MS_PER_HOUR } from '../units.ts';
+import { LIMITS, type Vortex } from '../validate.ts';
 import { generalizedAt, peakRadiusM, solveGeneralized, type GeneralizedFix } from './generalized.ts';
 import { intervalOf, vortexAt, type VortexOptions, type VortexValue } from './vortex.ts';
 
@@ -9,6 +11,27 @@ export interface Field {
   readonly at: (time: number, place: Position) => VortexValue | null;
   readonly peakRadiusM: (time: number) => number;
   readonly fixes: readonly GeneralizedFix[];
+}
+
+/** The fixes of a track on whole hours as the vortices take them, and their indexes. What is missing is NaN. */
+export function fixesOf(track: Track): { readonly hourly: readonly number[]; readonly fixes: GeneralizedFix[] } {
+  const hourly = track.fixes.flatMap((fix, i) => (fix.time % MS_PER_HOUR === 0 ? [i] : []));
+  const values = allValues(track);
+  const positions = continuousLongitudes(
+    hourly.map((i) => ({ latitudeDeg: values[i]!.latitudeDeg!, longitudeDeg: values[i]!.longitudeDeg! })),
+  );
+  const fixes = hourly.map((i, k): GeneralizedFix => {
+    const pressure = values[i]!.centralPressureHpa;
+    return {
+      ...positions[k]!,
+      time: track.fixes[i]!.time,
+      maxWindMps: values[i]!.maxWindMps ?? NaN,
+      centralPressureHpa: pressure !== null && pressure < LIMITS.symmetricBackgroundHpa ? pressure : NaN,
+      maxWindRadiusM: values[i]!.maxWindRadiusM ?? NaN,
+      radiiM: RADIUS_QUANTITIES.map((q) => values[i]![q] ?? 0),
+    };
+  });
+  return { hourly, fixes };
 }
 
 /** With smooth, free of the steps and rounding in ADCIRC's preprocessor, so that a fit can follow slopes. */

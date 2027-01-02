@@ -12,6 +12,8 @@ export interface SeenPoint extends SeriesPoint {
   readonly name: string;
   /** Unused where the storm is too far away or the track has nothing to compare with. */
   readonly grade: Grade | 'unused';
+  /** The wind as it was measured, before it was brought to 10 m. */
+  readonly rawKnots?: number | null;
 }
 
 export interface Series {
@@ -19,8 +21,9 @@ export interface Series {
   readonly before: readonly SeriesPoint[];
   readonly after: readonly SeriesPoint[] | null;
   readonly southern: boolean;
-  /** The wind is shown but not fitted, as at airports. */
-  readonly windAside: boolean;
+  /** Why the wind is shown but not fitted, in a word or two, as at airports. */
+  readonly windAside: string | null;
+  readonly pressureAside: boolean;
 }
 
 export interface PlotHits {
@@ -61,7 +64,7 @@ export function drawSeries(c: CanvasRenderingContext2D, width: number, height: n
   }
 
   const panel = (key: 'hpa' | 'knots', top: number, base: number, unit: string, faded: boolean): void => {
-    const values = [...s.seen, ...s.before, ...(s.after ?? [])].map((p) => p[key]).filter((v) => v !== null && !Number.isNaN(v)) as number[];
+    const values = [...s.seen, ...s.before, ...(s.after ?? [])].map((p) => p[key]).concat(key === 'knots' ? s.seen.map((p) => p.rawKnots ?? null) : []).filter((v) => v !== null && !Number.isNaN(v)) as number[];
     c.textAlign = 'left';
     c.fillStyle = MUTED;
     if (values.length === 0) return;
@@ -106,6 +109,16 @@ export function drawSeries(c: CanvasRenderingContext2D, width: number, height: n
     for (const p of s.seen) {
       const v = p[key];
       if (v === null) continue;
+      if (key === 'knots' && p.rawKnots != null && Math.abs(y(p.rawKnots) - y(v)) > 1) {
+        c.beginPath();
+        c.moveTo(x(p.time), y(p.rawKnots));
+        c.lineTo(x(p.time), y(v));
+        c.moveTo(x(p.time) + 2.2, y(p.rawKnots));
+        c.arc(x(p.time), y(p.rawKnots), 2.2, 0, 2 * Math.PI);
+        c.strokeStyle = '#a9a9b2';
+        c.lineWidth = 1;
+        c.stroke();
+      }
       c.beginPath();
       c.arc(x(p.time), y(v), 3.6, 0, 2 * Math.PI);
       c.globalAlpha = faded ? 0.5 : 1;
@@ -127,8 +140,8 @@ export function drawSeries(c: CanvasRenderingContext2D, width: number, height: n
       if (p.grade !== 'unused') hits.push({ x: x(p.time), y: y(v), name: p.name });
     }
   };
-  panel('hpa', 10, middle, 'hPa', false);
-  panel('knots', middle + gap + 4, barbTop - 6, s.windAside ? 'knots, land' : 'knots', s.windAside);
+  panel('hpa', 10, middle, s.pressureAside ? 'hPa, not fitted' : 'hPa', s.pressureAside);
+  panel('knots', middle + gap + 4, barbTop - 6, s.windAside ? `knots, ${s.windAside}` : 'knots', s.windAside !== null);
 
   const row = (k: number, name: string, color: string, points: readonly SeriesPoint[]): void => {
     const y = barbTop + (k + 0.5) * rowHeight;

@@ -11,6 +11,7 @@ import { allValues, editTrack, RADIUS_QUANTITIES, type Quantity, type Track } fr
 import { MS_PER_HOUR } from '../units.ts';
 import { LIMITS } from '../validate.ts';
 import {
+  AdjustmentError,
   compareSources,
   overallMisfit,
   prepare,
@@ -23,6 +24,9 @@ import {
 } from './compare.ts';
 import { cholesky, forward, solve } from './matrix.ts';
 
+export const FIT_TO = ['both', 'pressure', 'wind'] as const;
+export type FitTo = (typeof FIT_TO)[number];
+
 export interface AdjustOptions extends CompareOptions {
   /**
    * Whether to fit the maximum wind, which is the usual. In this vortex it also sets how sharply
@@ -30,6 +34,14 @@ export interface AdjustOptions extends CompareOptions {
    * intensity.
    */
   readonly maxWind?: 'keep' | 'adjust';
+  /**
+   * What the track is fitted to. The other quantity is compared all the same, as an independent check.
+   *
+   * With 'pressure', wind follows from the fitted pressure by the gradient wind balance of the vortex, or
+   * stays the track's if maxWind is 'keep'. With 'wind', central pressure stays the track's. Both is the
+   * usual. Whether wind can be had from pressure is debated, see docs/observations.md.
+   */
+  readonly fitTo?: FitTo;
   /** False leaves out the check on omitted sources, which takes one more fit for each source. */
   readonly check?: boolean;
 }
@@ -43,6 +55,17 @@ const BACKGROUND = LIMITS.symmetricBackgroundHpa;
  */
 type Change = readonly number[];
 const FIRST_RADIUS = 5;
+const [MAX_WIND, DEFICIT] = [2, 3];
+
+/** The rows that the track is fitted to. */
+const only = (fitTo: FitTo, sources: readonly Source[]): Source[] =>
+  fitTo === 'both'
+    ? [...sources]
+    : sources.flatMap((source) => {
+        const kept = source.rows.flatMap((row, m) => ((row.kind === 'pressure') === (fitTo === 'pressure') ? [m] : []));
+        if (kept.length === 0) return [];
+        return [{ ...source, rows: kept.map((m) => source.rows[m]!), predict: (field: Field) => { const all = source.predict(field); return kept.map((m) => all[m]!); } }];
+      });
 
 function changed(fix: GeneralizedFix, x: Change): GeneralizedFix {
   const radiiM = fix.radiiM.map((r, k) => r * Math.exp(x[FIRST_RADIUS + k] ?? 0));
@@ -59,10 +82,10 @@ function changed(fix: GeneralizedFix, x: Change): GeneralizedFix {
   };
 }
 
-/** Expected errors of a fix, and a factor of how they go together. */
-function expected(p: Prepared, keepWind: boolean): { before: Change; together: Float64Array } {
+/** Expected errors of a fix, and a factor of how they go together. Values that are held have no error. */
+function expected(p: Prepared, held: ReadonlySet<number>): { before: Change; together: Float64Array } {
   const s = p.settings;
-  const first = [s.positionM, s.positionM, keepWind ? 0 : s.maxWindPart, s.pressureDeficitPart, s.maxWindRadiusPart];
+  const first = [s.positionM, s.positionM, s.maxWindPart, s.pressureDeficitPart, s.maxWindRadiusPart].map((v, q) => (held.has(q) ? 0 : v));
   const radii = [s.windRadius34Part, s.windRadius50Part, s.windRadius64Part].flatMap((part) => [part, part, part, part]);
   const before = p.vortex === 'generalized' ? [...first, ...radii] : first;
   const m = before.length;
@@ -108,8 +131,8 @@ interface Unknowns {
   readonly fixesOf: (x: Float64Array) => GeneralizedFix[];
 }
 
-function unknowns(p: Prepared, keepWind: boolean): Unknowns {
-  const { before, together } = expected(p, keepWind);
+function unknowns(p: Prepared, held: ReadonlySet<number>): Unknowns {
+  const { before, together } = expected(p, held);
   const parts = before.length;
   const n = p.fixes.length;
   const size = parts * n;
@@ -171,7 +194,7 @@ function slopesAround(p: Prepared, u: Unknowns, x: Float64Array): (source: Sourc
  * uncertain: a variance, in squares of the row's own expected error.
  */
 export function varianceFromTrack(p: Prepared): (source: Source) => number[] {
-  const u = unknowns(p, false);
+  const u = unknowns(p, new Set());
   const slopesOf = slopesAround(p, u, new Float64Array(u.size));
   return (source) => {
     const { columns, slopes } = slopesOf(source);
@@ -185,8 +208,8 @@ export function varianceFromTrack(p: Prepared): (source: Source) => number[] {
   };
 }
 
-function fit(p: Prepared, sources: readonly Source[], keepWind: boolean): Fit {
-  const u = unknowns(p, keepWind);
+function fit(p: Prepared, sources: readonly Source[], held: ReadonlySet<number>): Fit {
+  const u = unknowns(p, held);
   const { before, n, size, l, at, fixesOf } = u;
   const rows = sources.flatMap((source) => source.rows);
   const toChanges = (z: Float64Array): Float64Array => {
@@ -344,6 +367,7 @@ export interface Adjustment {
   /** With the values in the whole units that fort.22 holds. */
   readonly after: Omit<Comparison, 'leftOut'>;
   readonly leftOut: Comparison['leftOut'];
+  readonly fitTo: FitTo;
   /** How many times larger than expected the squared misfit of each source is. At least 1. */
   readonly factors: ReadonlyMap<string, number>;
   /** Each station or pass compared with a track fitted to the others. Empty if there is only one. */
@@ -360,26 +384,43 @@ export interface Adjustment {
 /** A smaller gain at omitted sources is taken as none. */
 const CLEAR_GAIN = 0.02;
 
+/** What became of sources that were left out of the fit, for people. */
+export function describeGain(a: Pick<Adjustment, 'checkBefore' | 'checkAfter'>): string {
+  const parts = ([['pressure', 'pressureHpa'], ['wind', 'windMps']] as const).flatMap(([name, q]) => {
+    const [before, after] = [a.checkBefore[q], a.checkAfter[q]];
+    if (before === null || after === null) return [];
+    const gain = 1 - after / before;
+    return [`${name} ${gain < 0 ? 'got worse' : gain < CLEAR_GAIN ? 'stayed about the same' : 'improved'}`];
+  });
+  return parts.join(' and ');
+}
+
 /** Above this share of the expected error, a value is left as it was. */
 const LITTLE_INFORMATION = 0.99;
 
 export function adjustToObservations(track: Track, observed: ObservationSet, options: AdjustOptions = {}): Adjustment {
   const p = prepare(track, observed, options);
-  const keepWind = options.maxWind === 'keep';
+  const fitTo = options.fitTo ?? 'both';
+  const used = only(fitTo, p.sources);
+  if (used.length === 0) throw new AdjustmentError(`there is no usable ${fitTo} among the observations`);
+  const held = new Set([...(options.maxWind === 'keep' ? [MAX_WIND] : []), ...(fitTo === 'wind' ? [DEFICIT] : [])]);
   const original = p.field(p.fixes);
   const apply = (f: Fit): Field => p.field(p.fixes.map((fix, i) => changed(fix, f.changes[i]!)));
 
+  const f = fit(p, used, held);
   const groups = [...Map.groupBy(p.sources, (s) => s.name)];
+  const fitted = new Set(used.map((s) => s.name));
   const check =
-    groups.length < 2 || options.check === false
+    groups.length < 2 || options.check === false || fitted.size < 2
       ? []
       : groups.map(([name, own]): LeftOutSource => {
-          const others = p.sources.filter((s) => s.name !== name);
+          // A source that the fit did not use is left out already.
+          const without = fitted.has(name) ? fit(p, used.filter((s) => s.name !== name), held) : f;
           return {
             name,
             satellite: own[0]!.satellite,
             before: compareSources(own, original).overall,
-            after: compareSources(own, apply(fit(p, others, keepWind))).overall,
+            after: compareSources(own, apply(without)).overall,
           };
         });
   const checkBefore = overallMisfit(check.map((c) => c.before));
@@ -389,9 +430,8 @@ export function adjustToObservations(track: Track, observed: ObservationSet, opt
   );
   const supported = check.length === 0 ? null : gains.every((g) => g >= 0) && gains.some((g) => g >= CLEAR_GAIN);
 
-  const f = fit(p, p.sources, keepWind);
   const values = adjustedValues(p, f);
-  const names = `fitted to ${groups.map(([name]) => name).join(', ')}`;
+  const names = `fitted to ${fitTo === 'both' ? '' : `${fitTo} only, at `}${[...fitted].join(', ')}`;
   let result = p.track;
   for (const v of values) {
     if (v.to === v.from) continue;
@@ -425,6 +465,7 @@ export function adjustToObservations(track: Track, observed: ObservationSet, opt
     before: compareSources(p.sources, original),
     after: compareSources(p.sources, p.field(rounded)),
     leftOut: p.leftOut,
+    fitTo,
     factors: f.factors,
     check,
     checkBefore,

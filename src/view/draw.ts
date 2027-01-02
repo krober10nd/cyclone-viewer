@@ -11,6 +11,8 @@ export type Grade = 'good' | 'look' | 'doubtful' | 'gone';
 export const GRADE_COLORS: Readonly<Record<Grade, string>> = { good: '#8fd19e', look: '#f3c14b', doubtful: '#d8483a', gone: '#c9c9ce' };
 export const BEFORE = '#c8641b';
 export const AFTER = '#1f6fb2';
+export const OPEN = '#1f6fb2';
+export const CLOSED = '#6b4b2a';
 const INK = '#1d1d1f';
 const FONT = '11px Arial, Helvetica, sans-serif';
 
@@ -39,7 +41,7 @@ export interface TrackLine {
 }
 
 export interface Scene {
-  readonly layers: Readonly<Record<'shading' | 'barbs' | 'isobars' | 'radii' | 'stations' | 'airports' | 'satellites' | 'infrared' | 'land' | 'grid' | 'track', boolean>>;
+  readonly layers: Readonly<Record<'shading' | 'barbs' | 'isobars' | 'radii' | 'stations' | 'airports' | 'satellites' | 'infrared' | 'land' | 'grid' | 'track' | 'mesh', boolean>>;
   readonly storm: Rings | null;
   /** For a picture of changes: the field to take away from the storm's. */
   readonly less: Rings | null;
@@ -47,6 +49,8 @@ export interface Scene {
   readonly title: string;
   readonly infrared: InfraredImage | null;
   readonly infraredOpacity: number;
+  /** Boundaries of a mesh: latitude, longitude, latitude and so on. */
+  readonly outline: readonly { readonly open: boolean; readonly places: readonly number[] }[];
   readonly tracks: readonly TrackLine[];
   readonly stations: readonly StationMark[];
   readonly passes: readonly PassMark[];
@@ -111,6 +115,7 @@ export function drawScene(c: CanvasRenderingContext2D, p: Projection, land: Land
   raster(c, p, land, scene, near);
   if (scene.layers.land && near) coast(c, p, land, scene);
   if (scene.layers.grid) grid(c, p);
+  if (scene.layers.mesh) for (const o of scene.outline) outline(c, p, o.places, o.open ? OPEN : CLOSED);
   if (scene.storm) contours(c, p, scene);
   if (scene.layers.track) for (const t of scene.tracks) track(c, p, t);
   if (scene.storm && scene.layers.barbs) fieldBarbs(c, p, scene);
@@ -122,6 +127,23 @@ export function drawScene(c: CanvasRenderingContext2D, p: Projection, land: Land
   scaleBar(c, p);
   if (scene.title) label(c, scene.title, left + width - 14, top + 18, 'right', 'bold 13px Arial, sans-serif', scene.color);
   c.restore();
+}
+
+function outline(c: CanvasRenderingContext2D, p: Projection, places: readonly number[], color: string): void {
+  c.beginPath();
+  let down = false;
+  for (let i = 0; i < places.length; i += 2) {
+    const [x, y, near] = p.toScreen(places[i]!, places[i + 1]!);
+    if (near) c[down ? 'lineTo' : 'moveTo'](x, y);
+    down = near;
+  }
+  c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(255,255,255,0.85)';
+  c.lineWidth = 4;
+  c.stroke();
+  c.strokeStyle = color;
+  c.lineWidth = 2;
+  c.stroke();
 }
 
 function earth(c: CanvasRenderingContext2D, p: Projection, part: 'under' | 'over'): void {

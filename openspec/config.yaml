@@ -5,7 +5,7 @@ context: |
   Cyclone Viewer prepares tropical cyclone tracks for storm surge modeling. A user
   loads a best track, forecast file or custom track, checks it, edits it on a map, and
   exports meteorological forcing for the Advanced Circulation model (ADCIRC).
-  Forecast viewing supports that purpose. It is not the purpose.
+  It is for storms that have happened: it stops at the current time. Forecasts are a later change.
 
   The audience
   Coastal and atmospheric scientists. They notice a wrong unit, quadrant or column, and
@@ -48,6 +48,9 @@ context: |
   - data/beryl_processed_v2.csv  Beryl 2024 custom track: 121 rows
   - data/observations/  Dorian 2019, Ike 2008 and Helene 2024: tracks, buoys, airports,
     satellite fixes and one infrared image. See the README there
+  - data/example-mesh/  A made-up mesh of 513 nodes with its fort.15. Never for a real run
+  - tests/reference/run.json  ADCIRC's reading of two finished runs, and OceanMeshStudio's nodal
+    factors
   - tests/reference/generalized.json  ADCIRC's generalized vortex, from its source text
 
 rules:

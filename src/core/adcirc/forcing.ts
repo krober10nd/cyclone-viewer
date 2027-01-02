@@ -7,8 +7,14 @@ import { validateTrack, type Finding, type Vortex } from '../validate.ts';
 
 /** Run period in milliseconds. The whole track if not given. */
 export interface RunPeriod {
+  /** When the storm's wind begins. */
   readonly start?: number;
   readonly end?: number;
+  /**
+   * When the run begins, if that is earlier. Until the wind begins there is calm air, while tides spin up.
+   * The start must then be at a fix.
+   */
+  readonly coldStart?: number;
 }
 
 export type NoticeKind =
@@ -67,6 +73,13 @@ export interface Choice {
   readonly chosen: readonly number[];
   readonly findings: readonly Finding[];
   readonly notices: readonly Notice[];
+}
+
+/** Checks when a run begins that has calm air before the storm. */
+export function checkColdStart(coldStart: number | undefined, start: number): void {
+  if (coldStart === undefined) return;
+  if (coldStart % MS_PER_HOUR !== 0) throw new ForcingError('period', `the run must start on a whole hour, not ${show(coldStart)}`);
+  if (!(coldStart <= start)) throw new ForcingError('period', `the run starts at ${show(coldStart)}, which is after the storm's wind, at ${show(start)}`);
 }
 
 /** The fixes on whole hours that cover the run, with one on each side. Throws if they cannot be used. */

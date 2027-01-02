@@ -8,7 +8,7 @@ import type { Rounding } from '../best-track/write.ts';
 import { allValues, listChanges, selectFixes, type Track, type Values } from '../track.ts';
 import { metresToNauticalMiles, mpsToKnots, MS_PER_HOUR } from '../units.ts';
 import { LIMITS } from '../validate.ts';
-import { chooseFixes, composeRows, ForcingError, show, yearOf, type Notice, type NoticeKind, type RunPeriod } from './forcing.ts';
+import { checkColdStart, chooseFixes, composeRows, ForcingError, show, yearOf, type Notice, type NoticeKind, type RunPeriod } from './forcing.ts';
 import { readSymmetricForcing, type AdcircFix } from './read-symmetric.ts';
 
 export interface SymmetricOptions extends RunPeriod {
@@ -44,8 +44,13 @@ export function exportSymmetricForcing(track: Track, options: SymmetricOptions =
   }
 
   const { start, end, chosen, findings, notices: found } = chooseFixes(track, options, 'symmetric');
+  const coldStart = options.coldStart ?? start;
+  checkColdStart(options.coldStart, start);
   const timeOf = (i: number): number => track.fixes[i]!.time;
-  if (chosen.some((i) => yearOf(timeOf(i)) !== yearOf(start))) {
+  if (coldStart < start && !chosen.some((i) => timeOf(i) === start)) {
+    throw new ForcingError('start', `after a calm period the storm must begin at a fix, and there is none at ${show(start)}`);
+  }
+  if (chosen.some((i) => yearOf(timeOf(i)) !== yearOf(coldStart))) {
     throw new ForcingError(
       'new-year',
       'the run crosses New Year. ADCIRC counts the time of each row from the start of its own year, so it ' +
@@ -55,8 +60,10 @@ export function exportSymmetricForcing(track: Track, options: SymmetricOptions =
 
   const part = selectFixes(track, chosen);
   const expected = part.fixes.map((fix, i) => rounded(fix.time, allValues(part)[i]!));
-  const { text, roundings } = composeRows(track, part, chosen);
-  const fixes = readBack(text, expected);
+  const written = composeRows(track, part, chosen);
+  const { roundings } = written;
+  const fixes = readBack(written.text, expected);
+  const text = calmRows(fixes, written.text, coldStart) + written.text;
 
   const notices: Notice[] = [...found];
   const note = (kind: NoticeKind, message: string): number => notices.push({ kind, message });
@@ -78,18 +85,44 @@ export function exportSymmetricForcing(track: Track, options: SymmetricOptions =
     }
   }
 
-  const d = new Date(start).toISOString();
+  const d = new Date(coldStart).toISOString();
   return {
     text,
     fixes,
     start,
     end,
     windLine: `${d.slice(0, 4)} ${d.slice(5, 7)} ${d.slice(8, 10)} ${d.slice(11, 13)} 1 ${factor}`,
-    runDays: (end - start) / (24 * MS_PER_HOUR),
+    runDays: (end - coldStart) / (24 * MS_PER_HOUR),
     controlLine: minutes === 10 ? '&nws08Control windspeed_averaging_minute=10 /' : null,
     notices,
     roundings,
   };
+}
+
+/**
+ * Rows that ask ADCIRC for calm air, from the start of the run. The last one lies on the track before the
+ * first fix, because ADCIRC takes the motion at a fix from the row before it.
+ */
+function calmRows(fixes: readonly AdcircFix[], text: string, coldStart: number): string {
+  const [a, b] = [fixes[0]!, fixes[1]!];
+  if (coldStart >= a.time) return '';
+  const row = (time: number): string => {
+    const back = (a.time - time) / (b.time - a.time);
+    const place = (from: number, to: number, limit: number, width: number, letters: string): string => {
+      const tenths = Math.max(-limit, Math.min(limit, Math.round(from - back * (to - from))));
+      return `${String(Math.abs(tenths)).padStart(width)}${letters[tenths < 0 ? 1 : 0]}`;
+    };
+    const near = back <= 1;
+    const d = new Date(time).toISOString();
+    const first = text.slice(0, text.indexOf('\n'));
+    return (
+      `${first.slice(0, 8)}${d.slice(0, 4)}${d.slice(5, 7)}${d.slice(8, 10)}${d.slice(11, 13)}${first.slice(18, 24)}CALM,   0,` +
+      `${near ? place(a.latitudeTenths, b.latitudeTenths, 900, 4, 'NS') : place(a.latitudeTenths, a.latitudeTenths, 900, 4, 'NS')},` +
+      `${near ? place(a.longitudeTenths, b.longitudeTenths, 1800, 5, 'EW') : place(a.longitudeTenths, a.longitudeTenths, 1800, 5, 'EW')}${first.slice(46)}\n`
+    );
+  };
+  const before = a.time - (b.time - a.time);
+  return row(coldStart) + (before > coldStart ? row(before) : '');
 }
 
 type Expected = Omit<AdcircFix, 'line'>;

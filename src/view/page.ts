@@ -14,6 +14,13 @@ export interface PageStart {
   readonly discard: readonly string[];
 }
 
+/** What the demonstration opens. */
+export const DEMO_FILES = [
+  ...['track.csv', 'buoys.csv', 'airports.csv', 'fixes.dat', 'infrared.json'].map((f) => `data/observations/dorian-2019-${f}`),
+  'data/example-mesh/fort.14',
+  'data/example-mesh/fort.15',
+];
+
 /** Read gives the text of a file of this project. */
 export function composePage(start: PageStart, read: (path: string) => string): string {
   const safe = (json: string): string => json.replaceAll('<', '\\u003c');
@@ -28,7 +35,8 @@ export function composePage(start: PageStart, read: (path: string) => string): s
 <title>Cyclone Viewer</title>
 <style>${STYLE}</style>
 </head>
-<body>${BODY.replace('VERSION', version).replace('LOGO', LOGO)}
+<body>${BODY.replace('VERSION', version).replaceAll('LOGO', LOGO)}
+<script type="application/json" id="demo">${safe(JSON.stringify(DEMO_FILES.map((f) => ({ name: f.slice(f.lastIndexOf('/') + 1), text: read(f) }))))}</script>
 <script type="application/json" id="start">${safe(JSON.stringify(start))}</script>
 <script type="application/json" id="coast">${safe(read('data/coastline.json'))}</script>
 <script id="library">

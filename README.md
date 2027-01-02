@@ -5,9 +5,9 @@ custom track, check it, edit it, and export forcing for the Advanced Circulation
 (ADCIRC).
 
 The project is being rebuilt. So far there is a tested library for reading, checking,
-editing and writing tracks, an export for ADCIRC's symmetric vortex, and a command line.
-Adjustment to observations and a new map editor come next, in the order given in
-[the roadmap](openspec/roadmap.md).
+editing and writing tracks, an export for ADCIRC's symmetric vortex, adjustment to buoys,
+stations and satellite winds, and a command line. ADCIRC's asymmetric vortex and a new map
+editor come next, in the order given in [the roadmap](openspec/roadmap.md).
 
 ## Known errors in the 2025 application
 
@@ -61,6 +61,16 @@ node src/cli/cyclone.ts convert data/beryl_processed_v2.csv --to best-track --ba
 node src/cli/cyclone.ts convert data/bal142024.dat.txt --to custom --out milton.csv
 ```
 
+Compare a track with buoys and satellite winds, and fit it to them:
+
+```
+node src/cli/cyclone.ts compare data/observations/helene-2024-track.dat --stations data/observations/helene-2024-buoys.csv --satellites data/observations/helene-2024-fixes.dat
+node src/cli/cyclone.ts adjust data/observations/dorian-2019-track.csv --stations data/observations/dorian-2019-buoys.csv --out dorian-adjusted.csv
+```
+
+[Observations](docs/observations.md) gives the formats and where to get data, and
+[the technical document](docs/adjusting-to-observations.pdf) the method, evidence and limits.
+
 `node src/cli/cyclone.ts --help` lists every option.
 
 ## Using the library
@@ -90,6 +100,8 @@ writeFileSync('milton-edited.dat', text);
 - [File formats](docs/file-formats.md): fields, column names, units, zeros and blanks
 - [Track checks](docs/checks.md): what is checked, and why
 - [Surge forcing](docs/surge-forcing.md): what the ADCIRC export does, and what ADCIRC ignores
+- [Observations](docs/observations.md): station tables, satellite fixes, and adjustment
+- [Buoys in hurricanes](docs/buoys-in-hurricanes.md): real storms to test with
 
 ## Development
 

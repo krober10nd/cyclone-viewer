@@ -4,6 +4,8 @@ import {
   knotsToMps,
   readBestTrackFile,
   readCustomFile,
+  readObservations,
+  readSatelliteFixes,
   nauticalMilesToMetres,
   type BestTrack,
   type CustomFileError,
@@ -72,3 +74,16 @@ export function refusal(text: string, problem: CustomFileProblem, options?: Cust
   assert.equal((caught as CustomFileError).problem, problem, String(caught));
   return caught as CustomFileError;
 }
+
+/** A storm in data/observations, with its buoys and satellite fixes. */
+export function storm(name: 'dorian-2019' | 'ike-2008' | 'helene-2024') {
+  const text = (end: string): string => readText(`data/observations/${name}-${end}`);
+  const track: Track = name === 'helene-2024' ? onlyTrack(text('track.dat')) : readCustomFile(text('track.csv')).track;
+  return {
+    track,
+    stations: readObservations(text('buoys.csv')),
+    satellites: name === 'ike-2008' ? undefined : readSatelliteFixes(text('fixes.dat')),
+  };
+}
+
+export const utc = (time: string): number => Date.parse(`${time.replace(' ', 'T')}:00Z`);

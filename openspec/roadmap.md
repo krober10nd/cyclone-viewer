@@ -7,7 +7,7 @@ adjusted `fort.22` first. The generalized vortex then reuses every part.
 |---|---|---|---|
 | 1 | `build-track-core` | Tested library that reads, checks, edits and writes tracks without loss | Built, in review |
 | 2 | `export-symmetric-forcing` | ADCIRC `fort.22` for the symmetric vortex, plus a command line to inspect, check and convert tracks | Built, in review. Still to be tried in ADCIRC |
-| 3 | `adjust-to-observations` | Track corrected toward gauge wind and pressure, then satellite winds, with uncertainty, for the symmetric vortex | Proposal and design drafted |
+| 3 | `adjust-to-observations` | Track corrected toward gauge wind and pressure, then satellite winds, with uncertainty, for the symmetric vortex | Built, in review. Tried on Dorian 2019, Ike 2008 and Helene 2024 |
 | 4 | `support-generalized-holland` | Export, wind calculation and adjustment for the Generalized Asymmetric Holland Model | Planned |
 | 5 | `build-map-editor` | New map editor: view, select, drag, undo, time slider, and compare with the original and with observations | Planned |
 | 6 | `browse-forecasts` | Forecast files by start time and model, including ensembles | Planned |
@@ -36,6 +36,10 @@ Source: `src/nws08.F90` at commit 452678a (10 December 2026).
 - ADCIRC's generalized model needs hours from the start of the run, then ADCIRC's own
   `aswip` preprocessor, and all available wind thresholds.
 - The Beryl custom track has only 34-knot radii, so it is a useful hard case.
+- Satellite wind radii by quadrant are already read in change 3, where they constrain only the
+  symmetric vortex. Here they can adjust each quadrant.
+- Possible additions: the storm center from radar passes, and satellite swaths from sensors
+  that have no fix files.
 
 ## Notes for change 5
 
@@ -60,6 +64,7 @@ The 2025 application declared three packages and loaded five libraries from the 
 | html2canvas, easyPrint | Map screenshot | Change 5: the browser's own canvas export |
 | Leaflet | Map | Change 5: the one package to keep, unless drawing the map directly proves simple |
 
+Decided on 1 January 2027: a page that works offline in a browser is enough.
 Without Electron, saving works as a download, or directly to a chosen file in browsers
 that allow it. If a real desktop window is needed later, it can wrap the same folder.
 

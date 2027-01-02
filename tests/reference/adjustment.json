@@ -1,0 +1,86 @@
+{
+ "source": "experiment/reference.py: Dorian 2019, all five buoys at any distance",
+ "fixes": [
+  {
+   "latitudeDeg": 30.707054362565973,
+   "longitudeDeg": -79.52645775278073,
+   "maxWindMps": 47.172762462414305,
+   "centralPressureHpa": 953.9692438349114,
+   "maxWindRadiusM": 56244.92304707565,
+   "maxWindUncertaintyMps": 3.1825679212399627,
+   "maxWindRadiusUncertaintyM": 12779.040461111197
+  },
+  {
+   "latitudeDeg": 31.433194743926293,
+   "longitudeDeg": -79.43705063477677,
+   "maxWindMps": 45.893737559793074,
+   "centralPressureHpa": 957.8584333112703,
+   "maxWindRadiusM": 55787.74602992123,
+   "maxWindUncertaintyMps": 2.219037148356394,
+   "maxWindRadiusUncertaintyM": 9153.58891696285
+  },
+  {
+   "latitudeDeg": 32.14542763087884,
+   "longitudeDeg": -79.10335843009226,
+   "maxWindMps": 43.95168891911099,
+   "centralPressureHpa": 958.7568243075996,
+   "maxWindRadiusM": 53632.64228435449,
+   "maxWindUncertaintyMps": 1.501017354744153,
+   "maxWindRadiusUncertaintyM": 6033.7794028517455
+  },
+  {
+   "latitudeDeg": 32.72460518899103,
+   "longitudeDeg": -78.88851297376216,
+   "maxWindMps": 39.457346042507055,
+   "centralPressureHpa": 959.1032140227795,
+   "maxWindRadiusM": 51670.392182476775,
+   "maxWindUncertaintyMps": 1.1052409917792405,
+   "maxWindRadiusUncertaintyM": 3734.268786457352
+  },
+  {
+   "latitudeDeg": 33.37948616727338,
+   "longitudeDeg": -77.94664357203514,
+   "maxWindMps": 36.09157921046213,
+   "centralPressureHpa": 956.8938133715313,
+   "maxWindRadiusM": 50977.334636159154,
+   "maxWindUncertaintyMps": 1.2513461554857548,
+   "maxWindRadiusUncertaintyM": 2878.7925476903697
+  },
+  {
+   "latitudeDeg": 34.03914177510054,
+   "longitudeDeg": -76.96268819710265,
+   "maxWindMps": 36.9593543217561,
+   "centralPressureHpa": 956.4725046721397,
+   "maxWindRadiusM": 51544.09320078477,
+   "maxWindUncertaintyMps": 1.6415768182875867,
+   "maxWindRadiusUncertaintyM": 3416.1573579514506
+  },
+  {
+   "latitudeDeg": 35.022273955453436,
+   "longitudeDeg": -75.75679896454328,
+   "maxWindMps": 37.74409850877129,
+   "centralPressureHpa": 956.232344263924,
+   "maxWindRadiusM": 52496.23490224135,
+   "maxWindUncertaintyMps": 2.035718753268799,
+   "maxWindRadiusUncertaintyM": 4799.032009304756
+  },
+  {
+   "latitudeDeg": 36.127057622385244,
+   "longitudeDeg": -73.75308073391804,
+   "maxWindMps": 41.23015091039419,
+   "centralPressureHpa": 956.2074524530099,
+   "maxWindRadiusM": 52511.19995757523,
+   "maxWindUncertaintyMps": 2.7768956104010933,
+   "maxWindRadiusUncertaintyM": 6586.1527565677725
+  },
+  {
+   "latitudeDeg": 37.343998178592486,
+   "longitudeDeg": -71.2539763292105,
+   "maxWindMps": 43.686513834774196,
+   "centralPressureHpa": 956.2565573424101,
+   "maxWindRadiusM": 61301.347590471625,
+   "maxWindUncertaintyMps": 3.582790121366817,
+   "maxWindRadiusUncertaintyM": 11508.887155272934
+  }
+ ]
+}

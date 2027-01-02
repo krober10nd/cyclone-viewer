@@ -46,6 +46,7 @@ test('every scenario in the specs has a test of the same name', () => {
       'track-model', 'best-track-files', 'custom-track-files', 'wind-radii-geometry', 'track-validation',
     ],
     'export-symmetric-forcing': ['symmetric-forcing', 'command-line'],
+    'adjust-to-observations': ['observation-files', 'symmetric-vortex', 'observation-adjustment', 'observation-commands'],
   };
   const capabilities = Object.entries(built).flatMap(([change, names]) => names.map((name) => [change, name] as const));
   for (const [change, capability] of capabilities) {

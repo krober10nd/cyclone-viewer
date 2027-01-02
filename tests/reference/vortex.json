@@ -1,0 +1,567 @@
+{
+ "source": "ADCIRC commit 452678a, src/nws08.F90, src/global.F and wind/vortex.F, by scripts/make_vortex_reference.py",
+ "tracks": {
+  "Gulf of Mexico": [
+   {
+    "hour": 0,
+    "latitudeDeg": 25.5,
+    "longitudeDeg": -88.0,
+    "maxWindKt": 85,
+    "centralPressureHpa": 946,
+    "maxWindRadiusNm": 10
+   },
+   {
+    "hour": 6,
+    "latitudeDeg": 25.8,
+    "longitudeDeg": -88.9,
+    "maxWindKt": 85,
+    "centralPressureHpa": 952,
+    "maxWindRadiusNm": 60
+   },
+   {
+    "hour": 12,
+    "latitudeDeg": 26.1,
+    "longitudeDeg": -90.0,
+    "maxWindKt": 85,
+    "centralPressureHpa": 954,
+    "maxWindRadiusNm": 80
+   },
+   {
+    "hour": 18,
+    "latitudeDeg": 26.4,
+    "longitudeDeg": -91.1,
+    "maxWindKt": 90,
+    "centralPressureHpa": 954,
+    "maxWindRadiusNm": 50
+   }
+  ],
+  "southern hemisphere": [
+   {
+    "hour": 0,
+    "latitudeDeg": -15.0,
+    "longitudeDeg": 120.0,
+    "maxWindKt": 100,
+    "centralPressureHpa": 940,
+    "maxWindRadiusNm": 20
+   },
+   {
+    "hour": 6,
+    "latitudeDeg": -15.6,
+    "longitudeDeg": 119.1,
+    "maxWindKt": 110,
+    "centralPressureHpa": 930,
+    "maxWindRadiusNm": 15
+   },
+   {
+    "hour": 12,
+    "latitudeDeg": -16.4,
+    "longitudeDeg": 118.4,
+    "maxWindKt": 60,
+    "centralPressureHpa": 1000,
+    "maxWindRadiusNm": 40
+   }
+  ]
+ },
+ "cases": [
+  {
+   "track": "Gulf of Mexico",
+   "hour": 0,
+   "latitudeDeg": 25.5,
+   "longitudeDeg": -87.9,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -2.9680098319508095,
+   "northMps": 32.06980394554167,
+   "pressureHpa": 956.6065758890301
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 0,
+   "latitudeDeg": 25.9,
+   "longitudeDeg": -87.7,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": -21.85663151186001,
+   "northMps": 15.592762131958528,
+   "pressureHpa": 997.654734885996
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 0,
+   "latitudeDeg": 25.7,
+   "longitudeDeg": -89.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -3.5326286882273643,
+   "northMps": -14.80959631157919,
+   "pressureHpa": 1005.3249869402696
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 0,
+   "latitudeDeg": 24.6,
+   "longitudeDeg": -88.0,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 18.396446176221154,
+   "northMps": 0.7209580029431927,
+   "pressureHpa": 1001.6922671989599
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 0,
+   "latitudeDeg": 23.0,
+   "longitudeDeg": -85.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 4.015699457859474,
+   "northMps": 4.878006898142986,
+   "pressureHpa": 1009.7847734700154
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 2,
+   "latitudeDeg": 25.5,
+   "longitudeDeg": -87.9,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 4.950289885781913,
+   "northMps": 33.9307006530997,
+   "pressureHpa": 967.7622191969483
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 2,
+   "latitudeDeg": 25.9,
+   "longitudeDeg": -87.7,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": -17.10871706797014,
+   "northMps": 29.755002621299287,
+   "pressureHpa": 981.9618490841766
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 2,
+   "latitudeDeg": 25.7,
+   "longitudeDeg": -89.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -4.823411143758627,
+   "northMps": -25.91685818352184,
+   "pressureHpa": 991.6692922353536
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 2,
+   "latitudeDeg": 24.6,
+   "longitudeDeg": -88.0,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 23.817754144261187,
+   "northMps": 8.918755237345751,
+   "pressureHpa": 990.8125202237034
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 2,
+   "latitudeDeg": 23.0,
+   "longitudeDeg": -85.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 6.65683288603879,
+   "northMps": 8.747455263821728,
+   "pressureHpa": 1005.9701715212714
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 6,
+   "latitudeDeg": 25.8,
+   "longitudeDeg": -88.8,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -0.006442351486847399,
+   "northMps": 0.06961060132191944,
+   "pressureHpa": 952.0000507057135
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 6,
+   "latitudeDeg": 26.2,
+   "longitudeDeg": -88.6,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": -20.426067579983776,
+   "northMps": 14.572182035149593,
+   "pressureHpa": 955.9211269176714
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 6,
+   "latitudeDeg": 26.0,
+   "longitudeDeg": -90.4,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -6.9476313671535905,
+   "northMps": -29.126077193479293,
+   "pressureHpa": 981.9917709918606
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 6,
+   "latitudeDeg": 24.9,
+   "longitudeDeg": -88.9,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 29.43841414304502,
+   "northMps": 1.1536934942259593,
+   "pressureHpa": 971.8970630943081
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 6,
+   "latitudeDeg": 23.3,
+   "longitudeDeg": -86.4,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 11.416701455894927,
+   "northMps": 13.868256088462328,
+   "pressureHpa": 998.9194228167007
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 7.5,
+   "latitudeDeg": 25.8,
+   "longitudeDeg": -88.8,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 1.687275034975827,
+   "northMps": 18.147891707366835,
+   "pressureHpa": 954.3614591297742
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 7.5,
+   "latitudeDeg": 26.2,
+   "longitudeDeg": -88.6,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": -15.611565485271916,
+   "northMps": 24.184909158523656,
+   "pressureHpa": 959.1535618945975
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 7.5,
+   "latitudeDeg": 26.0,
+   "longitudeDeg": -90.4,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -6.4672486250445,
+   "northMps": -30.53625584966557,
+   "pressureHpa": 975.3634971967232
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 7.5,
+   "latitudeDeg": 24.9,
+   "longitudeDeg": -88.9,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 27.682354841083882,
+   "northMps": 9.875511813352738,
+   "pressureHpa": 973.0030525725601
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 7.5,
+   "latitudeDeg": 23.3,
+   "longitudeDeg": -86.4,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 10.608070131752113,
+   "northMps": 14.093528970177912,
+   "pressureHpa": 998.7821370802809
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 12,
+   "latitudeDeg": 26.1,
+   "longitudeDeg": -89.9,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -0.00011344858303738514,
+   "northMps": 0.0009840085528817451,
+   "pressureHpa": 954.0000004864185
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 12,
+   "latitudeDeg": 26.5,
+   "longitudeDeg": -89.7,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": -12.618545337572758,
+   "northMps": 8.803365799717167,
+   "pressureHpa": 955.047211548599
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 12,
+   "latitudeDeg": 26.3,
+   "longitudeDeg": -91.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -7.692940218005922,
+   "northMps": -29.195975769550685,
+   "pressureHpa": 976.2248445150981
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 12,
+   "latitudeDeg": 25.2,
+   "longitudeDeg": -90.0,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 26.53902635470719,
+   "northMps": 1.092156503926619,
+   "pressureHpa": 966.7943749303752
+  },
+  {
+   "track": "Gulf of Mexico",
+   "hour": 12,
+   "latitudeDeg": 23.6,
+   "longitudeDeg": -87.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 12.316540362405249,
+   "northMps": 15.580059268991604,
+   "pressureHpa": 994.9801347403768
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 0,
+   "latitudeDeg": -15.0,
+   "longitudeDeg": 120.1,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -1.1920620658419978,
+   "northMps": -14.443905063680507,
+   "pressureHpa": 940.6378824023308
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 0,
+   "latitudeDeg": -14.6,
+   "longitudeDeg": 120.3,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": 26.833915729207018,
+   "northMps": -24.291330691054853,
+   "pressureHpa": 982.8468098620027
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 0,
+   "latitudeDeg": -14.8,
+   "longitudeDeg": 118.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 0.9983960257743727,
+   "northMps": 20.815999054821653,
+   "pressureHpa": 1002.5089288205975
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 0,
+   "latitudeDeg": -15.9,
+   "longitudeDeg": 120.0,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -32.43198426986725,
+   "northMps": -1.8040060091532581,
+   "pressureHpa": 994.8438270233461
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 0,
+   "latitudeDeg": -17.5,
+   "longitudeDeg": 122.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -7.76216970234455,
+   "northMps": -7.498130454713339,
+   "pressureHpa": 1009.2703189137087
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 2,
+   "latitudeDeg": -15.0,
+   "longitudeDeg": 120.1,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 14.506852709472959,
+   "northMps": -38.092574800316356,
+   "pressureHpa": 977.2508771455527
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 2,
+   "latitudeDeg": -14.6,
+   "longitudeDeg": 120.3,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": 16.93124586471262,
+   "northMps": -20.328764531480676,
+   "pressureHpa": 999.6473835555204
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 2,
+   "latitudeDeg": -14.8,
+   "longitudeDeg": 118.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 5.638043712932082,
+   "northMps": 21.65156471481062,
+   "pressureHpa": 1001.381671125763
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 2,
+   "latitudeDeg": -15.9,
+   "longitudeDeg": 120.0,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -32.21088995527252,
+   "northMps": -14.515857705171275,
+   "pressureHpa": 992.7591265568491
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 2,
+   "latitudeDeg": -17.5,
+   "longitudeDeg": 122.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -6.299905430733888,
+   "northMps": -7.280461944007983,
+   "pressureHpa": 1009.8672554544805
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 6,
+   "latitudeDeg": -15.6,
+   "longitudeDeg": 119.2,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -1.7942695177085768,
+   "northMps": -24.03309977989548,
+   "pressureHpa": 932.0991371770418
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 6,
+   "latitudeDeg": -15.2,
+   "longitudeDeg": 119.4,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": 25.58015906041486,
+   "northMps": -22.718678243644387,
+   "pressureHpa": 991.0569162524209
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 6,
+   "latitudeDeg": -15.4,
+   "longitudeDeg": 117.6,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 1.0228794718827645,
+   "northMps": 17.930243381827392,
+   "pressureHpa": 1005.9080196050518
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 6,
+   "latitudeDeg": -16.5,
+   "longitudeDeg": 119.1,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -29.234989662939817,
+   "northMps": -1.4745581170097115,
+   "pressureHpa": 999.8153919303761
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 6,
+   "latitudeDeg": -18.1,
+   "longitudeDeg": 121.6,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -5.613815538628756,
+   "northMps": -5.4401369752337,
+   "pressureHpa": 1010.755305267003
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 7.5,
+   "latitudeDeg": -15.6,
+   "longitudeDeg": 119.2,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 19.78852038116566,
+   "northMps": -34.44631186174464,
+   "pressureHpa": 969.5686303391408
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 7.5,
+   "latitudeDeg": -15.2,
+   "longitudeDeg": 119.4,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": 20.67312964399801,
+   "northMps": -19.855452103847878,
+   "pressureHpa": 997.0217574282001
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 7.5,
+   "latitudeDeg": -15.4,
+   "longitudeDeg": 117.6,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 4.654458985703658,
+   "northMps": 20.293980889541317,
+   "pressureHpa": 1002.7093978681568
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 7.5,
+   "latitudeDeg": -16.5,
+   "longitudeDeg": 119.1,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -34.31809863510795,
+   "northMps": -10.079843639128303,
+   "pressureHpa": 991.892263729683
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 7.5,
+   "latitudeDeg": -18.1,
+   "longitudeDeg": 121.6,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -6.518684439788583,
+   "northMps": -7.303897407481586,
+   "pressureHpa": 1009.883572416263
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 12,
+   "latitudeDeg": -16.4,
+   "longitudeDeg": 118.5,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 0.0,
+   "northMps": -0.0,
+   "pressureHpa": 1000.0
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 12,
+   "latitudeDeg": -16.0,
+   "longitudeDeg": 118.7,
+   "boundaryLayerFactor": 0.8,
+   "eastMps": 12.550946750927963,
+   "northMps": -13.247198672588176,
+   "pressureHpa": 1001.5643626715546
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 12,
+   "latitudeDeg": -16.2,
+   "longitudeDeg": 116.9,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": 0.1185814845517285,
+   "northMps": 10.370861100606614,
+   "pressureHpa": 1010.8153399644711
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 12,
+   "latitudeDeg": -17.3,
+   "longitudeDeg": 118.4,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -21.528351758529578,
+   "northMps": -2.7931591378900484,
+   "pressureHpa": 1007.7298723061499
+  },
+  {
+   "track": "southern hemisphere",
+   "hour": 12,
+   "latitudeDeg": -18.9,
+   "longitudeDeg": 120.9,
+   "boundaryLayerFactor": 0.9,
+   "eastMps": -1.8965367872322805,
+   "northMps": -1.9494391397811193,
+   "pressureHpa": 1012.6383261111012
+  }
+ ]
+}

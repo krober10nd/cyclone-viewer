@@ -74,20 +74,23 @@ pressure separately, and the fit is repeated until the factors settle.
 Hourly readings at one station are not independent when the vortex shape is wrong, so they
 count as fewer. The test below used 6 readings per independent one.
 
-### Satellite winds come second, as areas and not points
+### Satellite winds enter as storm fixes, not as swaths
 
-- A satellite value is an average over an area of several kilometres or more. The vortex is
-  averaged over the same area before the two are compared. Near the radius of maximum
-  winds this matters: Milton's was 9 km at its strongest.
-- Neighboring values share errors, so a whole pass is weighed as a group, as a station is.
-- Many sensors lose accuracy in very strong wind or heavy rain. Values outside a sensor's
-  stated range are left out, not given a low weight, because their errors lean one way.
-- Satellites give no surface pressure, so they inform position, wind and size. Pressure
-  still comes from gauges.
-- A pass is a single moment. The assumed smoothness in time carries it to nearby fixes.
+Decided on 1 January 2027, when satellites were brought into this change.
 
-Which products to read, and their stated ranges, is to be settled from their
-documentation when this step is specified.
+- Each pass gives wind radii by quadrant and, for radar and radiometers, the maximum wind and
+  its radius. Fix files hold these for every kind of sensor in one text format, so that one
+  reader serves all. Swath files need a large library to read, and differ by product.
+- A wind radius is compared as a wind: the strongest vortex wind along the arc at that
+  distance, against the threshold. This is smooth, and defined where the vortex never
+  reaches the threshold.
+- Sensors differ in averaging period and footprint. Both are in one table, `SENSORS`. A
+  maximum wind is used only if the storm's ring is wider than the footprint.
+- Scatterometers give 34-knot radii only, because they read low in stronger wind.
+- All passes within 3 hours are weighed, and left out, as one source.
+- Estimates from cloud patterns and temperature are not used: they do not measure wind.
+
+The cost: single wind values, and sensors without fix files, are out of reach.
 
 ### Check on stations that were left out
 
@@ -130,9 +133,68 @@ What it shows:
 - In that case a plain fit claims 4.2 times less error than it has. Weighing stations and
   counting fewer independent readings reduces this to 1.8. It is still overconfident.
 - With 3 stations and one of them bad, the radius of maximum winds got worse: 43
-  percent, against 37 before adjustment for those draws. The check on omitted stations has to catch this, and has not been tested yet.
+  percent, against 37 before adjustment for those draws. The check on omitted stations has to catch this.
 
-This is not evidence of skill on a real storm. No real observations were used.
+This is not evidence of skill on a real storm. The next section is a first step.
+
+## Evidence from Hurricane Dorian
+
+Dorian passed five buoys between 15:00 on 5 September and 13:00 on 6 September 2019. The
+official track was compared with them, and then refitted five times, each time without one
+buoy. Scripts are `experiment/fit.py` and `experiment/more.py`, data are in
+`data/observations/`, and the settings are the starting values above.
+
+Root mean square error at the buoy that was left out:
+
+| Buoy left out | Pressure, hPa | Wind, m/s |
+|---|---|---|
+| 41004, first on the path | 4.8 to 2.8 | 5.9 to **7.2** |
+| 41013 | 6.0 to 1.9 | 6.1 to 4.0 |
+| 41037 | 5.1 to 1.3 | 6.4 to 3.4 |
+| 41064 | 4.4 to 1.3 | 7.7 to 4.1 |
+| 41025, last on the path | 3.2 to 3.0 | 7.2 to 4.7 |
+| **All** | **4.8 to 2.2** | **6.7 to 4.9** |
+
+When errors were added to the track on purpose, the same buoys brought its position from
+29 km to 9 km of the official one, and its central pressure from 6.2 to 1.7 hPa.
+
+What it shows:
+
+- The method works on real readings between buoys. Beyond the first and last buoy it helps
+  little, and at 41004 the wind got worse. The check on omitted stations caught this.
+- **The fit lowers the maximum wind by about 20 knots**, from 90 to 70 at 00:00 on
+  6 September. This is not a better estimate of intensity. In this vortex the maximum wind
+  also sets how sharply pressure falls toward the centre. Dorian was broad, so the fit
+  lowers the wind until the shape parameter reaches ADCIRC's lower limit of 1.
+- With the wind held at the official value, there is no gain: 5.3 hPa and 7.8 m/s.
+- The strongest buoy winds, as 1-minute winds at 10 m, were 53 to 72 knots. That is nearer
+  the fitted wind than the official one. But buoys can read low in high seas, and may have
+  missed the strongest part.
+
+Limits: one storm, one setting of expected errors, one assumed sensor height. The official
+track had probably used these buoys already, so this is a test of the vortex and the fit
+more than of the track.
+
+### Consequence for the design
+
+An adjusted maximum wind SHALL be labeled as the value that suits this vortex, not as the
+storm's intensity, and shown beside the original. It is fitted unless the user asks to keep
+it, because holding it makes the result worse at omitted buoys, and because satellites are
+meant to correct intensity as well as structure.
+
+## Evidence from three storms
+
+The built library was run on Dorian (5 buoys, 3 satellite passes), Ike (3 buoys and an oil
+platform) and Helene (2 buoys, 7 satellite sources). Results are in
+`docs/adjusting-to-observations.pdf`, and `scripts/adjustment_cases.ts` and
+`experiment/recover.ts` repeat them. In short:
+
+- Supported for Dorian and Ike. Not supported for Helene, whose official track already
+  agrees with its radar passes to within 2 to 4 m/s.
+- Buoys correct position and pressure. Radar corrects maximum wind and size: for Helene, with
+  errors added on purpose, from 11 to 7 percent and from 38 to 17 percent.
+- These numbers differ a little from the first trial above, because readings more than 300 km
+  from the center are now left out.
 
 ## Risks / Trade-offs
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareWithObservations, factorTo10M, readObservations, readSatelliteFixes } from '../src/core/index.ts';
+import { compareWithObservations, factorTo10M, readAirportReports, readObservations, readSatelliteFixes } from '../src/core/index.ts';
 import { csv, kt, near, nm, readText, storm, utc } from './helpers.ts';
 
 const HEADER = 'station,latitude,longitude,anemometer_height_m,datetime_utc,wind_from_direction_deg,wind_speed_mps,gust_mps,sea_level_pressure_hpa';
@@ -120,4 +120,39 @@ test('a file that is not a fix file is refused', () => {
   assert.throws(() => readSatelliteFixes('hello, world'), /line 1 is not a fix row/);
   assert.throws(() => readSatelliteFixes('\n'), /empty/);
   assert.throws(() => readSatelliteFixes(HELENE.replace('125, 195', '125, x95')), /"x95"/);
+});
+
+const airports = readAirportReports(readText('data/observations/dorian-2019-airports.csv'));
+
+test('Airports in Hurricane Dorian', () => {
+  assert.equal(airports.readings.length, 43);
+  assert.deepEqual([...new Set(airports.readings.map((r) => r.station))], ['HSE', 'ILM', 'MRH']);
+  assert.ok(airports.readings.every((r) => r.onLand && r.heightM === 10));
+  assert.ok(storm('dorian-2019').stations.readings.every((r) => !r.onLand));
+});
+
+test('Wind at an airport', () => {
+  const { sources, leftOut } = compareWithObservations(storm('dorian-2019').track, { stations: airports });
+  assert.equal(sources.length, 3);
+  assert.ok(sources.every((s) => s.pressures > 0 && s.winds === 0));
+  assert.ok(leftOut.some((l) => 'what' in l && l.what === 'wind' && l.reason.includes('on land')));
+});
+
+test('Report without a position', () => {
+  assert.throws(() => readAirportReports('station,valid,drct,sknt,mslp\nHSE,2019-09-06 12:00,90,50,960\n'), /no column lon, lat/);
+});
+
+test('Discard one reading', () => {
+  const { track, stations } = storm('dorian-2019');
+  const count = (discard: string[]) => compareWithObservations(track, { stations }, { discard });
+  const [all, fewer] = [count([]), count(['41004@2019-09-05T12:00'])];
+  const of = (c: typeof all): number => c.sources.find((s) => s.name === '41004')!.pressures;
+  assert.equal(of(fewer), of(all) - 1);
+  const discarded = fewer.leftOut.filter((l) => l.reason === 'discarded by the user');
+  assert.ok(discarded.length > 0 && discarded.every((l) => 'station' in l && l.station === '41004' && l.time === utc('2019-09-05 12:00')));
+});
+
+test('Discard a station', () => {
+  const { track, stations } = storm('dorian-2019');
+  assert.deepEqual(compareWithObservations(track, { stations }, { discard: ['41004'] }).sources.map((s) => s.name), ['41013', '41025', '41037', '41064']);
 });

@@ -1,10 +1,10 @@
-name,datetime_utc,latitude,longitude,maximum_sustained_wind_kt,minimum_pressure_hpa,environmental_pressure_hpa,radius_of_outer_closed_isobar_nm,radius_of_maximum_winds_nm
-DORIAN,2019-09-05 00:00:00,30.7,-79.7,100,955,1013,250,25
-DORIAN,2019-09-05 06:00:00,31.4,-79.6,100,958,1013,270,25
-DORIAN,2019-09-05 12:00:00,32.1,-79.2,100,958,1013,290,25
-DORIAN,2019-09-05 18:00:00,32.7,-78.9,95,958,1014,300,25
-DORIAN,2019-09-06 00:00:00,33.4,-77.9,90,956,1014,300,25
-DORIAN,2019-09-06 06:00:00,34.1,-76.9,90,956,1014,300,25
-DORIAN,2019-09-06 12:00:00,35.1,-75.7,85,956,1014,300,25
-DORIAN,2019-09-06 18:00:00,36.2,-73.7,85,956,1012,300,25
-DORIAN,2019-09-07 00:00:00,37.4,-71.2,85,956,1012,310,30
+name,datetime_utc,latitude,longitude,maximum_sustained_wind_kt,minimum_pressure_hpa,environmental_pressure_hpa,radius_of_outer_closed_isobar_nm,radius_of_maximum_winds_nm,radius_of_34_kt_winds_ne_nm,radius_of_34_kt_winds_se_nm,radius_of_34_kt_winds_sw_nm,radius_of_34_kt_winds_nw_nm,radius_of_50_kt_winds_ne_nm,radius_of_50_kt_winds_se_nm,radius_of_50_kt_winds_sw_nm,radius_of_50_kt_winds_nw_nm,radius_of_64_kt_winds_ne_nm,radius_of_64_kt_winds_se_nm,radius_of_64_kt_winds_sw_nm,radius_of_64_kt_winds_nw_nm
+DORIAN,2019-09-05 00:00:00,30.7,-79.7,100,955,1013,250,25,160,150,100,120,100,90,70,90,50,50,50,50
+DORIAN,2019-09-05 06:00:00,31.4,-79.6,100,958,1013,270,25,170,150,100,90,100,90,70,70,50,50,50,50
+DORIAN,2019-09-05 12:00:00,32.1,-79.2,100,958,1013,290,25,170,150,100,90,100,90,70,60,50,50,50,50
+DORIAN,2019-09-05 18:00:00,32.7,-78.9,95,958,1014,300,25,170,190,130,90,100,90,80,60,50,50,50,40
+DORIAN,2019-09-06 00:00:00,33.4,-77.9,90,956,1014,300,25,170,190,140,80,100,100,80,70,50,50,50,50
+DORIAN,2019-09-06 06:00:00,34.1,-76.9,90,956,1014,300,25,180,190,140,80,100,110,80,70,50,60,50,50
+DORIAN,2019-09-06 12:00:00,35.1,-75.7,85,956,1014,300,25,190,190,150,80,110,120,80,70,50,60,50,40
+DORIAN,2019-09-06 18:00:00,36.2,-73.7,85,956,1012,300,25,210,200,160,100,110,130,90,80,50,50,40,50
+DORIAN,2019-09-07 00:00:00,37.4,-71.2,85,956,1012,310,30,220,200,170,130,110,140,90,80,50,40,50,50

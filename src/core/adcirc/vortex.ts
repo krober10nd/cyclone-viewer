@@ -7,12 +7,12 @@
  */
 import type { Position } from '../geometry.ts';
 
-const RADIANS = Math.PI / 180;
+export const RADIANS = Math.PI / 180;
 /** Values from ADCIRC's constants.F90. */
-const EARTH_RADIUS_M = 6_378_206.4;
-const EARTH_ROTATION = 7.29212e-5;
-const AIR_DENSITY = 1.293;
-const BACKGROUND_PA = 101_300;
+export const EARTH_RADIUS_M = 6_378_206.4;
+export const EARTH_ROTATION = 7.29212e-5;
+export const AIR_DENSITY = 1.293;
+export const BACKGROUND_HPA = 1013;
 export const ONE_TO_TEN_MINUTES = 0.8928;
 
 /** What the vortex needs to know at one time. NaN marks a value that is not known. */
@@ -40,7 +40,7 @@ export interface VortexValue {
   readonly centralPressureHpa: number;
 }
 
-const haversine = (dx: number, dy: number, lat1: number, lat2: number): number =>
+export const haversine = (dx: number, dy: number, lat1: number, lat2: number): number =>
   EARTH_RADIUS_M *
   2 *
   Math.asin(
@@ -48,7 +48,7 @@ const haversine = (dx: number, dy: number, lat1: number, lat2: number): number =
   );
 
 /** Storm motion at a fix, which ADCIRC takes from the fix before it. The first copies the second. */
-function motion(fixes: readonly VortexFix[], i: number): { east: number; north: number } {
+export function motion(fixes: readonly (Position & { readonly time: number })[], i: number): { east: number; north: number } {
   const b = fixes[Math.max(1, i)]!;
   const a = fixes[Math.max(1, i) - 1]!;
   const seconds = (b.time - a.time) / 1000;
@@ -62,7 +62,7 @@ function motion(fixes: readonly VortexFix[], i: number): { east: number; north: 
 }
 
 /** Index of the fix at or before a time, such that there is one after it. Null outside the track. */
-export function intervalOf(fixes: readonly VortexFix[], time: number): number | null {
+export function intervalOf(fixes: readonly { readonly time: number }[], time: number): number | null {
   const last = fixes.length - 1;
   if (last < 1 || !(time >= fixes[0]!.time && time <= fixes[last]!.time)) return null;
   const next = fixes.findIndex((fix) => fix.time >= time);
@@ -95,7 +95,7 @@ export function vortexAt(
   const radius = mix(a.maxWindRadiusM, b.maxWindRadiusM);
   const layer = options.boundaryLayerFactor ?? 0.9;
 
-  const deficit = Math.max(100, BACKGROUND_PA - center);
+  const deficit = Math.max(100, BACKGROUND_HPA * 100 - center);
   const speed = (mix(a.maxWindMps, b.maxWindMps) - Math.hypot(east, north)) / layer;
   const shape = Math.min(2.5, Math.max(1, (AIR_DENSITY * Math.E * speed * speed) / deficit));
 

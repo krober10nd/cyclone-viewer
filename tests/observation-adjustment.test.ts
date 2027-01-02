@@ -5,10 +5,13 @@ import {
   allValues,
   compareWithObservations,
   composeAdjustmentReport,
+  generalizedAt,
   listChanges,
+  RADIUS_QUANTITIES,
   readObservations,
   readSatelliteFixes,
   revertOrigin,
+  solveGeneralized,
   vortexAt,
   type Observations,
   type Quantity,
@@ -228,4 +231,43 @@ test('satellite values calculated from the track itself agree with it', () => {
   const wide = altered(track, 'maxWindRadiusM', () => nm(30));
   const coarse = compareWithObservations(wide, { satellites: readSatelliteFixes(row('SMOS', 107, [0, 0, 0, 0])) });
   near(coarse.sources[0]!.windMps, 0, 0.1);
+});
+
+test('Dorian through the generalized vortex', () => {
+  const a = adjustToObservations(dorian.track, { stations: dorian.stations }, { vortex: 'generalized' });
+  near(a.checkBefore.pressureHpa, 5.0, 0.05);
+  near(a.checkAfter.pressureHpa, 3.1, 0.05);
+  near(a.checkBefore.windMps, 7.2, 0.05);
+  near(a.checkAfter.windMps, 5.1, 0.05);
+  assert.equal(a.supported, true);
+  assert.ok(a.values.some((v) => v.quantity === 'windRadius34seM' && v.from !== v.to));
+  assert.ok(a.values.every((v) => v.quantity !== 'maxWindRadiusM'));
+});
+
+test('A quadrant that was made wrong', () => {
+  const southeast = ['windRadius34seM', 'windRadius50seM', 'windRadius64seM'] as const;
+  const wrong = southeast.reduce((t, q) => ({ ...t, fixes: t.fixes.map((f) => ({ ...f, original: { ...f.original, [q]: f.original[q] && f.original[q]! / 2 } })) }), helene.track as Track);
+  const solved = solveGeneralized(fixesOf(helene.track).map((f) => ({ ...f, radiiM: RADIUS_QUANTITIES.map((q) => (f as unknown as Record<string, number | null>)[q] ?? 0) })));
+  const center = fixesOf(helene.track)[at(helene.track, '2024-09-26 12:00')]!;
+  const readings = [[-1, 0.3], [-1.5, 1.5], [-0.3, 1], [-2, 0.5]].flatMap(([north, east], k) =>
+    Array.from({ length: 13 }, (_, i) => {
+      const place = { latitudeDeg: center.latitudeDeg + north!, longitudeDeg: center.longitudeDeg + east! };
+      const time = utc('2024-09-26 06:00') + i * HOUR;
+      const v = generalizedAt(solved, time, place)!;
+      const fromDeg = ((Math.atan2(-v.eastMps, -v.northMps) * 180) / Math.PI + 360) % 360;
+      return { ...dorian.stations.readings[0]!, station: `P${k}`, line: 0, time, ...place, heightM: 10, pressureHpa: v.pressureHpa, wind: { fromDeg, speedMps: Math.hypot(v.eastMps, v.northMps) } };
+    }),
+  );
+  const { track } = adjustToObservations(wrong, { stations: { readings, leftOut: [], unusedColumns: [] } }, { vortex: 'generalized', check: false });
+  const i = at(track, '2024-09-26 12:00');
+  const [was, now, right] = [wrong, track, helene.track].map((t) => allValues(t as Track)[i]!.windRadius34seM!);
+  assert.ok(Math.abs(Math.log(now! / right!)) < 0.8 * Math.abs(Math.log(was! / right!)), `${was} ${now} ${right}`);
+  allValues(track).forEach((v, k) => RADIUS_QUANTITIES.forEach((q) => assert.equal((v[q] ?? 0) > 0, (allValues(wrong as Track)[k]![q] ?? 0) > 0)));
+});
+
+test('Sources in another order', () => {
+  const back = { ...dorian.stations, readings: dorian.stations.readings.toSorted((a, b) => (a.station < b.station ? 1 : a.station > b.station ? -1 : a.time - b.time)) };
+  assert.equal(back.readings[0]!.station, '41064');
+  const [a, b] = [dorian.stations, back].map((stations) => adjustToObservations(dorian.track, { stations }, { check: false }).values);
+  a!.forEach((v, i) => near(b![i]!.to, v.to, 1e-6 * Math.abs(v.to)));
 });

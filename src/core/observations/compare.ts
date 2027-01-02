@@ -1,24 +1,36 @@
 /**
- * Compares a track with observations of wind and pressure, using ADCIRC's symmetric vortex.
+ * Compares a track with observations of wind and pressure, using either of ADCIRC's vortices.
  *
  * Station readings and satellite passes become the same thing here: a source, with some observed
  * values and a way to calculate them from a track.
  */
-import { intervalOf, ONE_TO_TEN_MINUTES, vortexAt, type VortexFix, type VortexOptions } from '../adcirc/vortex.ts';
+import { fieldMaker, stateAt, strongestInQuadrant, type Field, type FieldMaker } from '../adcirc/field.ts';
+import type { GeneralizedFix } from '../adcirc/generalized.ts';
+import { intervalOf, ONE_TO_TEN_MINUTES, type VortexOptions } from '../adcirc/vortex.ts';
 import { continuousLongitudes } from '../geometry.ts';
-import { allValues, revertOrigin, type Track } from '../track.ts';
+import { allValues, RADIUS_QUANTITIES, revertOrigin, type Track } from '../track.ts';
 import { knotsToMps, metresToNauticalMiles, MS_PER_HOUR } from '../units.ts';
-import { LIMITS } from '../validate.ts';
+import { LIMITS, type Vortex } from '../validate.ts';
 import type { FixLeftOut, Pass, PassValue, SatelliteFixes } from './fixes.ts';
 import { factorTo10M, type LeftOut, type Observations } from './read.ts';
 
-/** Expected errors, as one standard deviation, and rules for using readings. Agreed first guesses. */
+/**
+ * Expected errors, as one standard deviation, and rules for using readings. Agreed first guesses, apart
+ * from those of wind radii, which the National Hurricane Center's specialists estimated for hurricanes
+ * with aircraft in a survey (Landsea and Franklin, 2013).
+ */
 export const DEFAULT_SETTINGS = {
   /** Of the original track. */
   positionM: 20_000,
   maxWindPart: 0.1,
   pressureDeficitPart: 0.1,
   maxWindRadiusPart: 0.35,
+  windRadius34Part: 0.25,
+  windRadius50Part: 0.35,
+  windRadius64Part: 0.4,
+  /** How far errors of wind radii go together: in neighboring quadrants, and at neighboring thresholds. */
+  quadrantCorrelation: 0.5,
+  thresholdCorrelation: 0.7,
   correlationHours: 12,
   /** Of a station reading, including what the vortex cannot represent. Wind: the larger of the two. */
   pressureHpa: 1,
@@ -49,9 +61,16 @@ export interface ObservationSet {
 }
 
 export interface CompareOptions extends VortexOptions {
+  /** The symmetric vortex if not given. */
+  readonly vortex?: Vortex;
   readonly settings?: Partial<Settings>;
   /** Height in metres for readings that do not give one. Without it their wind is not used. */
   readonly anemometerHeightM?: number;
+  /**
+   * Observations to leave out: a source by its name, such as 41004, or one of its readings, such as
+   * 41004@2019-09-05T12:00.
+   */
+  readonly discard?: readonly string[];
 }
 
 /** Root mean square errors of a track at one source. Null where nothing was compared. */
@@ -82,6 +101,9 @@ export interface Comparison {
 
 export class AdjustmentError extends Error {}
 
+/** How one reading of a source is named, such as 41004@2019-09-05T12:00. */
+export const readingName = (source: string, time: number): string => `${source}@${new Date(time).toISOString().slice(0, 16)}`;
+
 type RowKind = 'pressure' | 'east' | 'north' | PassValue['kind'];
 
 /** One observed number. Winds in m/s at 10 m, pressure in hPa, and radii as logarithms. */
@@ -101,16 +123,20 @@ export interface Source {
   readonly time: number;
   readonly rows: readonly Row[];
   /** What the vortex gives for each row. */
-  readonly predict: (fixes: readonly VortexFix[]) => readonly number[];
+  readonly predict: (field: Field) => readonly number[];
 }
 
 export interface Prepared {
   readonly track: Track;
   /** Whole hours only, as ADCIRC reads them. */
   readonly hourly: readonly number[];
-  readonly fixes: readonly VortexFix[];
+  readonly fixes: readonly GeneralizedFix[];
+  readonly vortex: Vortex;
+  readonly field: FieldMaker;
   readonly sources: readonly Source[];
   readonly leftOut: readonly (LeftOut | FixLeftOut)[];
+  /** Names to discard that are not among the observations used. */
+  readonly unknown: readonly string[];
   readonly settings: Settings;
 }
 
@@ -122,13 +148,20 @@ export function prepare(given: Track, observed: ObservationSet, options: Compare
   if (minutes !== 1 && minutes !== 10) {
     throw new AdjustmentError(`ADCIRC takes 1- or 10-minute winds, and these are ${minutes}-minute averages`);
   }
-  const vortex: VortexOptions = { ...options, averagingMinutes: minutes };
+  const vortex = options.vortex ?? 'symmetric';
+  if (vortex === 'generalized' && minutes !== 1) {
+    throw new AdjustmentError("ADCIRC's generalized vortex takes winds as 1-minute averages, and these are 10-minute averages");
+  }
+  if (vortex === 'generalized' && (options.boundaryLayerFactor ?? 0.9) !== 0.9) {
+    throw new AdjustmentError("the boundary layer factor of ADCIRC's generalized vortex is fixed at 0.9");
+  }
+  const field = fieldMaker(vortex, { ...options, averagingMinutes: minutes });
   const hourly = track.fixes.flatMap((fix, i) => (fix.time % MS_PER_HOUR === 0 ? [i] : []));
   const values = allValues(track);
   const positions = continuousLongitudes(
     hourly.map((i) => ({ latitudeDeg: values[i]!.latitudeDeg!, longitudeDeg: values[i]!.longitudeDeg! })),
   );
-  const fixes = hourly.map((i, k): VortexFix => {
+  const fixes = hourly.map((i, k): GeneralizedFix => {
     const pressure = values[i]!.centralPressureHpa;
     return {
       ...positions[k]!,
@@ -136,25 +169,41 @@ export function prepare(given: Track, observed: ObservationSet, options: Compare
       maxWindMps: values[i]!.maxWindMps ?? NaN,
       centralPressureHpa: pressure !== null && pressure < LIMITS.symmetricBackgroundHpa ? pressure : NaN,
       maxWindRadiusM: values[i]!.maxWindRadiusM ?? NaN,
+      radiiM: RADIUS_QUANTITIES.map((q) => values[i]![q] ?? 0),
     };
   });
   for (let k = 1; k < fixes.length; k++) {
     if (!(fixes[k]!.time > fixes[k - 1]!.time)) throw new AdjustmentError('the fixes are not in order of time');
   }
 
+  const original = field(fixes);
   const stations = observed.stations
-    ? stationSources(observed.stations, fixes, vortex, settings, options.anemometerHeightM ?? null)
+    ? stationSources(observed.stations, original, settings, options.anemometerHeightM ?? null)
     : { sources: [], leftOut: [] };
   const passes = observed.satellites
-    ? passSources(observed.satellites, fixes, vortex, settings)
+    ? passSources(observed.satellites, original, minutes, settings)
     : { sources: [], leftOut: [] };
-  const sources = [...stations.sources, ...passes.sources];
-  const leftOut = [...stations.leftOut, ...passes.leftOut];
+  const discard = new Set(options.discard);
+  const unknown = [...discard].filter((d) => ![...stations.sources, ...passes.sources].some((s) => s.name === d || readingName(s.name, s.time) === d));
+  const [sources, gone] = [stations.sources, passes.sources].flat().reduce<[Source[], Source[]]>(
+    ([use, drop], s) => ((discard.has(s.name) || discard.has(readingName(s.name, s.time)) ? drop : use).push(s), [use, drop]),
+    [[], []],
+  );
+  const leftOut = [
+    ...stations.leftOut,
+    ...passes.leftOut,
+    ...gone.flatMap((s): (LeftOut | FixLeftOut)[] => {
+      const reason = 'discarded by the user';
+      if (s.satellite) return [{ line: 0, type: s.name, time: s.time, reason }];
+      const what = [...(s.rows.some((r) => r.kind === 'pressure') ? ['pressure' as const] : []), ...(s.rows.some((r) => r.kind === 'east') ? ['wind' as const] : [])];
+      return what.map((w) => ({ station: s.name, time: s.time, line: 0, what: w, reason }));
+    }),
+  ];
   if (sources.length === 0) {
     const why = [...Map.groupBy(leftOut, (l) => l.reason)].map(([reason, list]) => `  ${list.length} values: ${reason}`);
     throw new AdjustmentError(['no observation can be compared with this track', ...why].join('\n'));
   }
-  return { track, hourly, fixes, sources, leftOut, settings };
+  return { track, hourly, fixes, vortex, field, sources, leftOut, unknown, settings };
 }
 
 interface Found {
@@ -167,8 +216,7 @@ const INCOMPLETE = 'the track has no wind, pressure or radius at this time';
 
 function stationSources(
   observations: Observations,
-  fixes: readonly VortexFix[],
-  vortex: VortexOptions,
+  original: Field,
   s: Settings,
   usualHeight: number | null,
 ): Found {
@@ -181,9 +229,9 @@ function stationSources(
       if (what === 'both' && reading.pressureHpa !== null) leftOut.push({ station, time, line, what: 'pressure', reason });
       if (reading.wind !== null) leftOut.push({ station, time, line, what: 'wind', reason });
     };
-    const there = vortexAt(fixes, time, reading, vortex);
+    const there = original.at(time, reading);
     if (!there) {
-      drop('both', intervalOf(fixes, time) === null ? OUTSIDE : INCOMPLETE);
+      drop('both', intervalOf(original.fixes, time) === null ? OUTSIDE : INCOMPLETE);
       continue;
     }
     if (there.distanceM > s.maxDistanceM) {
@@ -197,7 +245,8 @@ function stationSources(
     }
     let wind: Used['wind'] = null;
     const height = reading.heightM ?? usualHeight;
-    if (reading.wind && height === null) drop('wind', 'the height of the instrument is not known');
+    if (reading.wind && reading.onLand) drop('wind', 'measured on land, where the wind is weaker than over the sea');
+    else if (reading.wind && height === null) drop('wind', 'the height of the instrument is not known');
     else if (reading.wind) {
       const speed = reading.wind.speedMps * factorTo10M(height!);
       const from = (reading.wind.fromDeg * Math.PI) / 180;
@@ -231,7 +280,7 @@ function stationSources(
         time,
         rows,
         predict: (now) => {
-          const v = vortexAt(now, time, place, vortex)!;
+          const v = now.at(time, place)!;
           return rows.map((r) => (r.kind === 'pressure' ? v.pressureHpa : r.kind === 'east' ? v.eastMps : v.northMps));
         },
       });
@@ -240,26 +289,26 @@ function stationSources(
   return { sources, leftOut };
 }
 
-function passSources(fixes: SatelliteFixes, track: readonly VortexFix[], vortex: VortexOptions, s: Settings): Found {
+function passSources(fixes: SatelliteFixes, original: Field, minutes: 1 | 10, s: Settings): Found {
   const leftOut: FixLeftOut[] = [...fixes.leftOut];
   const groups: { pass: Pass; values: PassValue[] }[][] = [];
   for (const pass of fixes.passes) {
     const drop = (reason: string): void => void leftOut.push({ line: 0, type: pass.type, time: pass.time, reason });
-    const i = intervalOf(track, pass.time);
+    const i = intervalOf(original.fixes, pass.time);
     if (i === null) {
       drop(OUTSIDE);
       continue;
     }
-    const state = stateAt(track, pass.time, i);
-    if (Number.isNaN(state.maxWindMps + state.centralPressureHpa + state.maxWindRadiusM)) {
+    const peak = original.peakRadiusM(pass.time);
+    if (Number.isNaN(peak) || !original.at(pass.time, stateAt(original.fixes, pass.time, i))) {
       drop(INCOMPLETE);
       continue;
     }
     const values = pass.values.filter((v) => {
-      if (v.kind === 'radius' || state.maxWindRadiusM >= pass.sensor.footprintM) return true;
+      if (v.kind === 'radius' || peak >= pass.sensor.footprintM) return true;
       drop(
         `${v.kind === 'max-wind' ? 'maximum wind' : 'radius of maximum winds'}: the ring of strongest wind ` +
-          `(${Math.round(metresToNauticalMiles(state.maxWindRadiusM))} nautical miles) is smaller than the area that one value covers`,
+          `(${Math.round(metresToNauticalMiles(peak))} nautical miles) is smaller than the area that one value covers`,
       );
       return false;
     });
@@ -286,18 +335,18 @@ function passSources(fixes: SatelliteFixes, track: readonly VortexFix[], vortex:
       });
       /** From the vortex's 10-minute wind to the wind that the sensor's values stand for. */
       const factor = pass.sensor.averagingMinutes === 1 ? 1 / ONE_TO_TEN_MINUTES : 1;
-      const trackFactor = vortex.averagingMinutes === 10 ? factor : ONE_TO_TEN_MINUTES * factor;
+      const trackFactor = minutes === 10 ? factor : ONE_TO_TEN_MINUTES * factor;
       return {
         name,
         satellite: true,
         time: pass.time,
         rows,
         predict: (now) => {
-          const state = stateAt(now, pass.time, intervalOf(now, pass.time)!);
+          const state = stateAt(now.fixes, pass.time, intervalOf(now.fixes, pass.time)!);
           return values.map((v) => {
             if (v.kind === 'max-wind') return state.maxWindMps * trackFactor;
-            if (v.kind === 'max-wind-radius') return Math.log(state.maxWindRadiusM);
-            return factor * strongestInQuadrant(now, pass.time, state, v.quadrant, v.radiusM, vortex);
+            if (v.kind === 'max-wind-radius') return Math.log(now.peakRadiusM(pass.time));
+            return factor * strongestInQuadrant(now, pass.time, state, v.quadrant, v.radiusM);
           });
         },
       };
@@ -306,60 +355,16 @@ function passSources(fixes: SatelliteFixes, track: readonly VortexFix[], vortex:
   return { sources, leftOut };
 }
 
-function stateAt(fixes: readonly VortexFix[], time: number, i: number): VortexFix {
-  const a = fixes[i]!;
-  const b = fixes[i + 1]!;
-  const part = (time - a.time) / (b.time - a.time);
-  const mix = (key: Exclude<keyof VortexFix, 'time'>): number => a[key] + part * (b[key] - a[key]);
-  return {
-    time,
-    latitudeDeg: mix('latitudeDeg'),
-    longitudeDeg: mix('longitudeDeg'),
-    maxWindMps: mix('maxWindMps'),
-    centralPressureHpa: mix('centralPressureHpa'),
-    maxWindRadiusM: mix('maxWindRadiusM'),
-  };
-}
-
-export const METRES_PER_DEGREE = (Math.PI / 180) * 6_378_206.4;
-
-/**
- * A wind radius is the farthest that a wind reaches anywhere in the quadrant. At that distance, the
- * strongest wind along the quadrant's arc is therefore the threshold itself.
- */
-function strongestInQuadrant(
-  fixes: readonly VortexFix[],
-  time: number,
-  center: VortexFix,
-  quadrant: number,
-  radiusM: number,
-  vortex: VortexOptions,
-): number {
-  let strongest = 0;
-  for (let k = 0; k <= 4; k++) {
-    const bearing = ((quadrant * 90 + k * 22.5) * Math.PI) / 180;
-    const place = {
-      latitudeDeg: center.latitudeDeg + (radiusM * Math.cos(bearing)) / METRES_PER_DEGREE,
-      longitudeDeg:
-        center.longitudeDeg +
-        (radiusM * Math.sin(bearing)) / METRES_PER_DEGREE / Math.cos((center.latitudeDeg * Math.PI) / 180),
-    };
-    const v = vortexAt(fixes, time, place, vortex)!;
-    strongest = Math.max(strongest, Math.hypot(v.eastMps, v.northMps));
-  }
-  return strongest;
-}
-
 const rms = (values: readonly number[]): number | null =>
   values.length === 0 ? null : Math.sqrt(values.reduce((sum, v) => sum + v * v, 0) / values.length);
 const known = (values: readonly (number | null)[]): number[] => values.filter((v) => v !== null);
 
-export function compareSources(sources: readonly Source[], fixes: readonly VortexFix[]): Omit<Comparison, 'leftOut'> {
+export function compareSources(sources: readonly Source[], field: Field): Omit<Comparison, 'leftOut'> {
   const compared = [...Map.groupBy(sources, (s) => s.name)].map(([name, list]): SourceComparison => {
     const pressures: { seen: number; calc: number }[] = [];
     const winds: { seen: number; calc: number }[] = [];
     for (const source of list) {
-      const calc = source.predict(fixes);
+      const calc = source.predict(field);
       const at = (kind: RowKind): number => source.rows.findIndex((r) => r.kind === kind);
       const [p, e, n] = [at('pressure'), at('east'), at('north')];
       if (p >= 0) pressures.push({ seen: source.rows[p]!.observed, calc: calc[p]! });
@@ -403,5 +408,10 @@ export const overallMisfit = (list: readonly Misfit[]): Misfit => ({
 /** How well a track, as it is, agrees with observations. Changes nothing. */
 export function compareWithObservations(track: Track, observed: ObservationSet, options: CompareOptions = {}): Comparison {
   const p = prepare(track, observed, options);
-  return { ...compareSources(p.sources, p.fixes), leftOut: p.leftOut };
+  return { ...compareSources(p.sources, p.field(p.fixes)), leftOut: p.leftOut };
+}
+
+/** Names in the option discard that no observation in use has, such as a misspelled station. */
+export function unknownDiscards(track: Track, observed: ObservationSet, options: CompareOptions = {}): readonly string[] {
+  return prepare(track, observed, options).unknown;
 }

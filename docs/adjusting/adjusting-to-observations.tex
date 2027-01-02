@@ -6,10 +6,11 @@
 \captionsetup{font=small,labelfont=bf,skip=6pt}\setlist{itemsep=2pt,topsep=4pt}
 \setlength{\parindent}{0pt}\setlength{\parskip}{6pt}\renewcommand{\arraystretch}{1.15}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\graphicspath{{./}{../images/}}
 \newcommand{\vect}[1]{\mathbf{#1}}
 \hypersetup{pdftitle={Adjusting hurricane tracks to observations}}
 \title{\vspace{-3em}\textbf{Adjusting hurricane tracks to observations}\\[4pt]\large Method and evidence, Cyclone Viewer}
-\author{}\date{\vspace{-3em}1 January 2027}
+\author{}\date{\vspace{-3em}Version 1.0.0, 1 January 2027}
 \begin{document}\maketitle\vspace{-1.5em}
 
 \section{Summary}
@@ -17,15 +18,17 @@
 Cyclone Viewer can fit a hurricane track to measurements from buoys, coastal stations and satellites before the track drives a storm surge model. The result is the track that best explains the measurements \emph{when run through the surge model's own wind formula}, while staying close to the original.
 
 \begin{itemize}
-\item \textbf{Adjusted:} position, maximum wind, central pressure and radius of maximum winds, at every time in the track, each with an uncertainty.
-\item \textbf{Wind formula:} the symmetric vortex of the Advanced Circulation model (ADCIRC), meteorological option NWS~8. Our version agrees with ADCIRC's source to rounding error.
+\item \textbf{Two vortices:} the symmetric vortex of the Advanced Circulation model (ADCIRC), meteorological option NWS~8, and its Generalized Asymmetric Holland Model, option NWS~20. Both agree with ADCIRC's own source text.
+\item \textbf{Adjusted:} position, maximum wind and central pressure at every time in the track, each with an uncertainty. With the symmetric vortex also the radius of maximum winds, and with the generalized one the wind radii in each quadrant.
+\item \textbf{First look:} every observation is judged against the original track before it is used. The user decides what to discard.
 \item \textbf{Safeguard:} each source is left out in turn and predicted from the others. If that does not improve, the track is not written unless the user insists.
-\item \textbf{Result so far:} the test supports the adjustment for Dorian (2019) and Ike (2008), and not for Helene (2024), whose official track already agrees with the satellites.
+\item \textbf{Result so far:} for Dorian (2019) and Ike (2008) the test supports the adjustment with either vortex. For Helene (2024), whose official track already agrees with the satellites, gains are small and depend on the vortex and the observations.
+\item \textbf{Which vortex:} the generalized one matches satellite wind radii much better from the start. The symmetric one matches the pressure at buoys better once it is adjusted.
 \end{itemize}
 
-\textbf{The adjusted maximum wind is not an estimate of intensity.} It is the value that makes this vortex match the measurements. For Dorian it is about 20~knots below the official value. A lower wind also lowers the modeled surge, so compare water levels from both tracks before using the adjusted one.
+\textbf{The adjusted maximum wind is not an estimate of intensity.} It is the value that makes this vortex match the measurements. For Dorian it is 20 to 22~knots below the official value at most. A lower wind also lowers the modeled surge, so compare water levels from both tracks before using the adjusted one.
 
-\section{The vortex}
+\section{The symmetric vortex}\label{sec:sym}
 
 At any time, the track gives the center, maximum wind $V_m$, central pressure $p_c$ and radius of maximum winds $R_m$. All are interpolated linearly between fixes. ADCIRC then calculates, with its default settings:
 \begin{align}
@@ -37,32 +40,56 @@ V(r) &= 0.9\left[\sqrt{\left(\frac{R_m}{r}\right)^{\!B} e^{1-(R_m/r)^B}\,V_g^2+\
 \end{align}
 Here $\vect{c}$ is the storm's motion, $\rho=1.293$~kg/m\textsuperscript{3}, $f$ is the Coriolis parameter at the point, and 0.9 converts between 10~m and the top of the boundary layer. The wind blows around the center, $\vect{c}\,|V|/V_g$ is added for the storm's motion, and the sum is multiplied by 0.8928 to turn 1-minute into 10-minute wind.
 
-\textbf{One consequence matters for everything below.} $V_m$ sets $B$, and $B$ sets how sharply pressure falls toward the center. One number therefore controls both the strongest wind and the width of the storm. A real storm can be strong \emph{and} broad. This vortex cannot.
+\textbf{One consequence matters for the fit.} $V_m$ sets $B$, and $B$ sets how sharply pressure falls toward the center. One number therefore controls both the strongest wind and the width of the storm. A real storm can be strong \emph{and} broad. This vortex cannot.
+
+\section{The generalized vortex}
+
+The Generalized Asymmetric Holland Model \cite{gahm} adds two things: the wind radii of each quadrant, and the Coriolis force in the balance of wind and pressure. The track gives up to 12 radii per fix, for 34, 50 and 64~knots in four quadrants. Each one has its own radius of maximum winds $R$, exponent $B$ and vortex wind $V_g$. With $T=V_g R f$:
+\begin{align}
+\varphi &= 1+\frac{T}{B\,(V_g^2+T)},\qquad
+B=\frac{(V_g^2+T)\,\rho\,e^{\varphi}}{\varphi\,\Delta p},\\
+V(r) &= \sqrt{(V_g^2+T)\left(\frac{R}{r}\right)^{\!B} e^{\varphi[1-(R/r)^B]}+\frac{r^2f^2}{4}}-\frac{rf}{2},\qquad
+p(r)=p_c+\Delta p\,e^{-\varphi (R/r)^B}.
+\end{align}
+
+\textbf{How $R$ is found.} A wind radius says that the wind is, say, 34~knots at distance $r_{34}$. The storm's motion and the inflow angle are taken off that wind, and $R$ is the value for which $V(r_{34})$ equals what is left. ADCIRC does this in a separate program, \texttt{aswip}, before the run. Here it is part of the vortex, so the exported file is already finished.
+
+\textbf{In the run,} ADCIRC takes $R$, $B$ and $V_g$ at a point from the two nearest quadrants by direction, and from the radii on both sides of it by distance. It turns the wind inward by up to 25~degrees and adds $1.5\,c^{0.63}$ (knots) for a motion of $c$~knots, in proportion to $V/V_g$. The factors 0.9 and 0.8928 are as in Section~\ref{sec:sym}.
+
+\textbf{What to know when using it:}
+\begin{itemize}
+\item \textbf{The radius of maximum winds in the track has no effect} where there are wind radii. ADCIRC finds its own.
+\item \textbf{$B$ has no upper limit,} unlike in the symmetric vortex. A notice is given above 2.5.
+\item \textbf{Missing quadrants are filled in} by ADCIRC with half the average of others. A notice says where.
+\item \textbf{South of the equator} \texttt{aswip} adds the motion as if winds turned counterclockwise. The exported file agrees with it, with a notice.
+\item \textbf{In a fit} the search for $R$ is done without steps. \texttt{aswip} searches in steps, and its answer moves in small jumps that would hide the effect of a small change. The difference is at most 0.7~m/s and 0.6~hPa on the reference storms.
+\end{itemize}
 
 \section{The fit}
 
-For each fix there are five unknowns: shifts east and north, and the logarithms of factors on $V_m$, $\Delta p$ and $R_m$. Logarithms keep the values positive. All fixes are found together, by minimizing
+For each fix there are five unknowns: shifts east and north, and the logarithms of factors on $V_m$, $\Delta p$ and $R_m$. Logarithms keep the values positive. The generalized vortex has 12 more, for the wind radii. There a radius that is zero stays zero, and $R_m$ is fitted only where a fix has no wind radii. All fixes are found together, by minimizing one cost:
 \begin{equation}
-J(\vect{x})=\tfrac12\,\vect{x}^{T}\vect{B}^{-1}\vect{x}+\tfrac12\,[\vect{y}-H(\vect{x})]^{T}\vect{R}^{-1}[\vect{y}-H(\vect{x})].
+J(\vect{x})=\tfrac12\,\vect{x}^{T}\vect{B}^{-1}\vect{x}+\tfrac12\sum_{g}n_g\,\psi\!\left(\frac{1}{m_g}\sum_{k\in g}\frac{[y_k-H_k(\vect{x})]^2}{\sigma_k^2}\right),\qquad
+\psi(s)=\begin{cases}s & s\le 1\\ 1+\ln s & s>1\end{cases}
 \end{equation}
 
 \begin{tabularx}{\textwidth}{@{}lL@{}}
 $\vect{x}$ & corrections to the track\\
-$\vect{B}$ & expected errors of the original track. Errors at two times $\Delta t$ apart are correlated by $\exp[-\tfrac12(\Delta t/12\,\text{h})^2]$\\
-$\vect{y}$ & observations\\
-$H(\vect{x})$ & the same quantities, calculated from the corrected track\\
-$\vect{R}$ & expected errors of the observations, including what the vortex cannot represent
+$\vect{B}$ & expected errors of the original track. Errors at two times $\Delta t$ apart are correlated by $\exp[-\tfrac12(\Delta t/12\,\text{h})^2]$. Errors of wind radii are correlated by 0.5 per step between quadrants and 0.7 per step between thresholds\\
+$y_k,\ \sigma_k$ & an observation and its expected error, which includes what the vortex cannot represent\\
+$H_k(\vect{x})$ & the same quantity, calculated from the corrected track\\
+$g$ & the pressures of one station, its winds, or one satellite pass: $m_g$ values that count as $n_g$ independent ones
 \end{tabularx}
 
-The first term holds the track to the original and keeps it smooth. The second pulls it toward the observations. In statistics this is a maximum posterior estimate. In weather analysis it is a variational method with time as one dimension. It has no forecast model, so information moves in time only through the assumed smoothness.
+The first term holds the track to the original and keeps it smooth. The second pulls it toward the observations. The function $\psi$ lets a source that disagrees more than expected count for less, as a whole. In statistics this is a maximum posterior estimate. In weather analysis it is a variational method with time as one dimension. It has no forecast model, so information moves in time only through the assumed smoothness.
 
-\textbf{Solution.} With $\vect{x}=\vect{B}^{1/2}\vect{z}$, damped Gauss--Newton steps solve
+\textbf{Solution.} With $\vect{x}=\vect{B}^{1/2}\vect{z}$ and the weights $w_g=n_g/(m_g\max(1,s_g))$ in $\vect{W}$, where $s_g$ is the mean in the brackets above, damped Gauss--Newton steps solve
 \begin{equation}
-(\vect{A}+\lambda\,\mathrm{diag}\,\vect{A})\,\delta\vect{z}=\vect{G}^T\vect{R}^{-1}(\vect{y}-H)-\vect{z},\qquad \vect{A}=\vect{I}+\vect{G}^T\vect{R}^{-1}\vect{G},\qquad \vect{G}=\frac{\partial H}{\partial\vect{z}}.
+(\vect{A}+\lambda\,\mathrm{diag}\,\vect{A})\,\delta\vect{z}=\vect{G}^T\vect{W}\vect{e}-\vect{z},\qquad \vect{A}=\vect{I}+\vect{G}^T\vect{W}\vect{G},\qquad \vect{G}=\frac{\partial (H/\sigma)}{\partial\vect{z}},\qquad e_k=\frac{y_k-H_k}{\sigma_k}.
 \end{equation}
-Each observation depends on three fixes at most, so its derivatives are cheap differences over 15 numbers. A fit of one storm takes well under a second.
+Each observation depends on three fixes at most, so its derivatives are cheap differences. The cost can have more than one low point. The search therefore starts twice, from the original track and from a fit in which every source has full weight, and the lower cost is taken. With the test on omitted sources, a storm takes about a second with the symmetric vortex and 10 to 25~seconds with the generalized one.
 
-\textbf{Uncertainty.} The covariance of the result is $\vect{B}^{1/2}\vect{A}^{-1}\vect{B}^{T/2}$. Its diagonal gives the uncertainty of each value. Where this is more than 99~percent of the expected error, the observations said almost nothing, and the original value is kept.
+\textbf{Uncertainty.} The covariance of the result is $\vect{B}^{1/2}\vect{A}^{-1}\vect{B}^{T/2}$ at the last weights. Its diagonal gives the uncertainty of each value. Where this is more than 99~percent of the expected error, the observations said almost nothing, and the original value is kept.
 
 \section{Turning measurements into something comparable}
 
@@ -75,12 +102,16 @@ Each observation depends on three fixes at most, so its derivatives are cheap di
 
 Left out, and listed with a reason: implausible values and codes such as 9999; winds without a known instrument height; winds that repeat exactly; pressures more than 20~hPa below the storm's center; and readings more than 300~km from the center, where other weather matters more.
 
+\subsection{Airports}
+
+Aviation routine weather reports (METAR) give sea level pressure and wind at airports, often every few minutes near landfall. Their \textbf{pressure} is used like that of a buoy. Their \textbf{wind is shown but not fitted}, because wind over land is weaker than the wind over the sea that the vortex gives.
+
 \subsection{Satellite passes}
 
 Satellite winds enter as \emph{storm fixes}: for each pass, the distance that 34-, 50- and 64-knot winds reach in each quadrant and, for some sensors, the strongest wind and its radius. This format is shared by the warning centers \cite{fdeck}, and one reader serves every sensor in it.
 
 \begin{itemize}
-\item \textbf{Wind radius.} The radius of a threshold is the farthest it reaches anywhere in the quadrant. So at that distance, the strongest vortex wind along the quadrant's arc should equal the threshold. The misfit is a wind, with an expected error of 3~m/s. This also works where the vortex never reaches the threshold.
+\item \textbf{Wind radius.} The radius of a threshold is the farthest it reaches anywhere in the quadrant. So at that distance, the strongest vortex wind along the quadrant's arc should equal the threshold. This holds for either vortex. The misfit is a wind, with an expected error of 3~m/s. This also works where the vortex never reaches the threshold.
 \item \textbf{Strongest wind} is compared with $V_m$, with an expected error of 5~m/s or 10~percent.
 \item \textbf{Radius of maximum winds} is compared as a logarithm, with an expected error of 25~percent.
 \item \textbf{Averaging.} Thresholds from 10-minute sensors are compared with the vortex's 10-minute wind, and those from 1-minute sensors with its 1-minute wind.
@@ -114,74 +145,114 @@ A sensor with a wide view blurs a small eye. Its strongest wind is used only if 
 \item \emph{Chinese scatterometers (HY-2, CFOSAT):} distributed as swaths, not as storm fixes. Reading swaths is a possible next step.
 \end{itemize}
 
+\section{A first judgment of each observation}
+
+Before anything is fitted, each observation is compared with the original track. Weather centers call this a background check. The difference $d=y-H(\vect{0})$ is divided by what the errors of both explain:
+\begin{equation}
+s=\frac{|d|}{\sqrt{\sigma^2+\vect{h}^T\vect{B}\,\vect{h}}},\qquad \vect{h}=\frac{\partial H}{\partial\vect{x}}.
+\end{equation}
+\begin{itemize}
+\item \textbf{Agrees:} $s$ below 2. \textbf{Needs a look:} from 2. \textbf{Doubtful:} from 3.5.
+\item \textbf{A reading that stands alone} is doubtful too: its difference from the track is more than $5\sigma$ away from that of both neighbors in time, in the same direction.
+\item \textbf{A whole source is doubtful} if at least 30~percent of its readings are. It needs a look if any is, if 30~percent need one, or if its average difference is larger than expected.
+\end{itemize}
+
+\textbf{Nothing is discarded by itself.} Where the track is wrong, good observations look doubtful. In Helene, buoy 42036 is doubtful for the generalized vortex, and three radars near it agree with the track. The viewer shows the time series of each source, and a click discards a source or one reading, or takes it back.
+
 \section{Weighing sources, and the test}
 
 \textbf{Repeated readings.} Hourly readings at one buoy are not independent when the vortex has the wrong shape. Readings within 6~hours count as one, and a satellite pass counts as three values however many it holds. Passes within 3~hours of each other count as one pass.
 
-\textbf{Poor sources.} A badly exposed buoy is wrong at every hour, so sources are judged as a whole. After each fit, a source's expected variance is multiplied by its mean squared misfit, if that is above 1, and the fit is repeated until nothing changes. No source gains weight by agreeing well.
+\textbf{Poor sources.} A badly exposed buoy is wrong at every hour, so sources are judged as a whole. The function $\psi$ multiplies a source's expected variance by its mean squared misfit, if that is above 1. No source gains weight by agreeing well.
 
-\textbf{The test.} Each source is left out, the track is fitted to the rest, and the omitted source is predicted. The adjustment is called \emph{supported} only if neither pressure nor wind gets worse overall and at least one gets better.
+\textbf{The test.} Each source is left out, the track is fitted to the rest, and the omitted source is predicted. The adjustment is called \emph{supported} only if neither pressure nor wind gets worse overall and at least one gets better by 2~percent or more.
 
 \section{Evidence}
 
 \begin{table}[H]\small\centering
-\caption{Root mean square error at sources left out of the fit, before and after adjustment.}
-\begin{tabular}{@{}llccc@{}}\toprule
-Storm & Fitted to & Pressure, hPa & Wind, m/s & Supported\\\midrule
-Dorian 2019 & 5 buoys & 5.3 to 2.4 & 6.2 to 4.7 & Yes\\
-Dorian 2019 & 5 buoys, 3 satellite passes & 5.3 to 2.4 & 7.2 to 5.9 & Yes\\
-Dorian 2019 & 5 buoys, maximum wind held & 5.3 to 5.5 & 6.2 to 8.2 & No\\
-Ike 2008 & 3 buoys, 1 oil platform & 5.6 to 4.3 & 7.9 to 5.3 & Yes\\
-Helene 2024 & 7 satellite sources & -- & 5.1 to 5.4 & No\\
-Helene 2024 & 2 buoys, 7 satellite sources & 8.5 to 8.4 & 5.3 to 5.4 & No\\\bottomrule
+\caption{Root mean square error at sources left out of the fit, before and after adjustment. $V_m$ held: the maximum wind is not adjusted.}
+\begin{tabular}{@{}llccc@{\hspace{1.6em}}ccc@{}}\toprule
+ & & \multicolumn{3}{c}{Symmetric vortex} & \multicolumn{3}{c}{Generalized vortex}\\
+Storm & Fitted to & hPa & m/s & & hPa & m/s & \\\midrule
+Dorian & 5 buoys & 5.3 to 2.4 & 6.2 to 4.7 & Yes & 5.0 to 3.1 & 7.2 to 5.1 & Yes\\
+ & 3 passes & -- & 8.6 to 7.6 & Yes & -- & 5.3 to 5.0 & Yes\\
+ & both & 5.3 to 2.4 & 7.2 to 6.0 & Yes & 5.0 to 3.4 & 6.6 to 5.4 & Yes\\
+ & 5 buoys, $V_m$ held & 5.3 to 5.5 & 6.2 to 8.2 & No & 5.0 to 5.2 & 7.2 to 8.5 & No\\\addlinespace
+Ike & 4 stations & 5.6 to 4.3 & 7.9 to 5.2 & Yes & 7.5 to 5.2 & 7.3 to 5.8 & Yes\\
+ & 4 stations, $V_m$ held & 5.6 to 4.8 & 7.9 to 7.7 & Yes & 7.5 to 6.6 & 7.3 to 9.7 & No\\\addlinespace
+Helene & 2 buoys & 8.5 to 8.0 & 6.0 to 6.0 & No & 10.0 to 10.0 & 8.8 to 8.8 & No\\
+ & 7 pass groups & -- & 5.1 to 5.3 & No & -- & 3.2 to 3.0 & Yes\\
+ & both & 8.5 to 8.4 & 5.3 to 5.0 & Yes & 10.0 to 11.4 & 5.1 to 4.5 & No\\\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Satellite winds fit the generalized vortex from the start:} 5.3 against 8.6~m/s for Dorian, and 3.2 against 5.1~m/s for Helene, with the official track unchanged. Part of this is not independent, because forecasters use satellite passes when they set the official wind radii. \textbf{Pressure at buoys favors the symmetric vortex} once it is adjusted. Its one free radius of maximum winds can widen the storm, while the generalized vortex must also keep the wind radii.
+
+\subsection{A check on stations that were never used}
+
+Three airports reported pressure as Dorian passed Cape Hatteras. They were left out of every fit here, so they test it independently.
+
+\begin{table}[H]\small\centering
+\caption{Root mean square pressure error at airports, hPa, before and after Dorian was fitted to its five buoys.}
+\begin{tabular}{@{}lccc@{}}\toprule
+Vortex & Cape Hatteras (HSE) & Wilmington (ILM) & Beaufort (MRH)\\\midrule
+Symmetric & 4.3 to 1.5 & 3.2 to 2.0 & 2.6 to 1.5\\
+Generalized & 3.0 to 1.8 & 4.4 to 2.9 & 3.1 to 1.8\\\bottomrule
 \end{tabular}
 \end{table}
 
 \begin{figure}[H]\centering\includegraphics[width=\textwidth]{dorian.pdf}
-\caption{Hurricane Dorian at three of its five buoys. The adjusted track was fitted to all five. The official track gives a storm that is too narrow in pressure and too strong in wind. At buoy 41004 the adjusted wind is too strong early on. Left out of the fit, that buoy's wind error grew from 6.3 to 7.4~m/s.}
+\caption{Hurricane Dorian at three of its five buoys. The adjusted tracks were fitted to all five. With the official track the symmetric vortex is too narrow in pressure and too strong in wind. At buoy 41004 the adjusted wind of the symmetric vortex is too strong early on: left out of the fit, that buoy's wind error grew from 6.3 to 7.4~m/s. With the generalized vortex it fell from 6.7 to 5.8~m/s.}
 \end{figure}
 
 \begin{figure}[H]\centering\includegraphics[width=\textwidth]{helene.pdf}
-\caption{Hurricane Helene as three radars passed within three minutes, near 23:37 Coordinated Universal Time on 26 September 2024. The official track already puts the vortex close to most of the observed radii, so there is little to correct. The real storm reached farther in the southeast and less far in the northwest than a symmetric vortex can show.}
+\caption{Hurricane Helene as three radars passed within three minutes, near 23:37 Coordinated Universal Time on 26 September 2024, with the official track unchanged. The generalized vortex is nearer to the radars in the southeast and southwest, and the symmetric one in the northeast. Both are too strong close in to the northwest. Farther out, only the generalized vortex keeps the wide wind field that the official 34-knot radii describe.}
+\end{figure}
+
+\begin{figure}[H]\centering\includegraphics[width=\textwidth]{viewer.png}
+\caption{Before and after in the viewer: Dorian at 12:00 on 6 September 2019 with the symmetric vortex, fitted to buoys, airports and satellite passes. Barbs and shading share one scale of colors. Station pressure is in the usual three digits, so 607 is 960.7~hPa. The picture behind is infrared, in the gray shades of the Dvorak technique.}
 \end{figure}
 
 \subsection{What each kind of observation can correct}
 
-The official tracks were made wrong on purpose, by random errors of the expected size (30 draws), and then fitted. The table shows the remaining difference from the official track.
+The official tracks were made wrong on purpose, by random errors of the expected size (30 draws), and then fitted. The table shows the remaining difference from the official track, with the symmetric vortex.
 
 \begin{table}[H]\small\centering
 \caption{Recovery from errors added on purpose, root mean square.}
 \begin{tabular}{@{}llcccc@{}}\toprule
 Storm & & Position & Maximum wind & Central pressure & Radius of max.\ winds\\\midrule
 Helene & errors added & 25 km & 11.0 \% & 4.3 hPa & 38 \%\\
- & satellites & 25 km & \textbf{7.0 \%} & 4.3 hPa & \textbf{17 \%}\\
- & 2 buoys & 22 km & 13.4 \% & 4.8 hPa & 40 \%\\\addlinespace
+ & satellites & 25 km & \textbf{6.8 \%} & 4.3 hPa & \textbf{17 \%}\\
+ & 2 buoys & 22 km & 13.1 \% & 4.6 hPa & 39 \%\\\addlinespace
 Dorian & errors added & 29 km & 10.1 \% & 5.8 hPa & 29 \%\\
- & satellites & 29 km & 9.2 \% & 5.7 hPa & 39 \%\\
- & 5 buoys & \textbf{9 km} & 21.9 \% & \textbf{2.0 hPa} & 17 \%\\\addlinespace
+ & satellites & 29 km & 9.5 \% & 5.8 hPa & 37 \%\\
+ & 5 buoys & \textbf{9 km} & 20.9 \% & \textbf{2.0 hPa} & 18 \%\\\addlinespace
 Ike & errors added & 28 km & 8.5 \% & 6.7 hPa & 37 \%\\
- & 4 stations & 23 km & 16.1 \% & 3.9 hPa & 22 \%\\\bottomrule
+ & 4 stations & 23 km & 15.4 \% & 3.9 hPa & 23 \%\\\bottomrule
 \end{tabular}
 \end{table}
 
 \textbf{The two kinds complement each other.} Buoys correct position and pressure. Radar passes correct maximum wind and size. Buoys move the maximum wind \emph{away} from the official value, because this vortex matches their pressure only with a weaker wind. Dorian's three satellite passes came too late, or saw too little, to help.
 
+\textbf{Wind radii are hard to correct.} The same trial with the generalized vortex, with errors of 30~percent in the radii of each quadrant, gives the same picture for position and maximum wind. But the radii stay almost as wrong as they were: 26~percent with Helene's satellite passes, 30~percent with Ike's stations, and 35~percent with Dorian's buoys. So trust adjusted radii only where a satellite saw them, and read their stated uncertainty.
+
 \section{Limits}
 
 \begin{enumerate}
-\item \textbf{The vortex is symmetric.} Differences between quadrants cannot be fitted, so they appear as misfit and lower the weight of good sources. Fitting radii by quadrant needs ADCIRC's Generalized Asymmetric Holland Model, which is the next change.
+\item \textbf{Neither vortex is the real storm.} The symmetric one cannot differ between quadrants. The generalized one can, and it ties the pressure profile to the wind radii, which may be wrong where stations see pressure but no satellite sees wind.
 \item \textbf{The official track had probably used these observations.} The test therefore measures the vortex and the fit more than the track.
 \item \textbf{Buoys may read low in high seas,} and buoy, aircraft and satellite winds disagree above about 15~m/s \cite{portabella}. Which scale is right is an open question, and the fit takes no side.
 \item \textbf{Expected errors are first guesses,} listed below. Three storms are too few to tune them. The stated uncertainties are probably too small where the storm is asymmetric.
-\item \textbf{The test data were copied by hand} from the archives' web pages, because files could not be downloaded here. Extremes and times were checked against the archive, and for Ike against the National Hurricane Center's report \cite{ike}. The instrument heights of most buoys are assumed: 5~m, and 10~m at 42001.
-\item \textbf{No surge has been run} with an adjusted track.
+\item \textbf{The test data were copied by hand} (buoys, airports, satellite fixes and one infrared image) from the archives' web pages, because files could not be downloaded here. Extremes and times were checked against the archive, and for Ike against the National Hurricane Center's report \cite{ike}. The instrument heights of most buoys are assumed: 5~m, and 10~m at 42001.
+\item \textbf{No surge has been run} with an adjusted track, and ADCIRC itself has not read the exported files. They agree with its source text, which was run in translation.
 \end{enumerate}
 
 \section{How the code was checked}
 \begin{itemize}
-\item \textbf{Vortex:} 50 reference values were calculated by running the text of ADCIRC's own source (commit 452678a), translated line by line by a script. The largest difference is $10^{-14}$~m/s.
-\item \textbf{Fit:} separate code, in another language and with another way of taking derivatives, gives the same Dorian track to within 0.001~knots and 0.005~nautical miles.
-\item \textbf{Tests:} every requirement has a test, and 17 deliberate faults in the code were each caught by one.
+\item \textbf{Symmetric vortex:} 50 reference values were calculated by running the text of ADCIRC's own source (commit 452678a), translated line by line by a script. The largest difference is $10^{-14}$~m/s.
+\item \textbf{Generalized vortex:} the text of \texttt{aswip} and of the model's own routine was run the same way on Helene, Milton, Beryl and a made-up southern storm. Of 111 rows, 110 are identical and one differs by 0.0013~knots. At 5202 places and times, winds agree to $10^{-11}$~m/s when the finished file is read, and to 0.0002~m/s when it is calculated here.
+\item \textbf{Fit:} separate code, in another language and with another way of taking derivatives, gives the same Dorian track to within 0.05~knots and nautical miles with the symmetric vortex. There is no second code for the generalized fit.
+\item \textbf{Tests:} every requirement has a test, and 31 deliberate faults in the code were each caught by one.
 \end{itemize}
 
 \section{Settings}
@@ -192,13 +263,17 @@ Position, each direction & 20 km & Station pressure & 1 hPa\\
 Maximum wind & 10 \% & Station wind & 2.5 m/s or 10 \%\\
 Pressure deficit & 10 \% & Wind at a satellite wind radius & 3 m/s\\
 Radius of maximum winds & 35 \% & Strongest satellite wind & 5 m/s or 10 \%\\
-Correlation time & 12 h & Its radius & 25 \%\\\bottomrule
+Wind radii at 34, 50, 64 knots & 25, 35, 40 \% & Its radius & 25 \%\\
+Correlation time & 12 h &  & \\\bottomrule
 \end{tabular}
 \end{table}
 
-To use it, give station readings, satellite fixes, or both:
+The errors of wind radii follow a survey of the forecasters who make them \cite{landsea}. For hurricanes seen by satellite and aircraft it found about 30, 23 and 16~nautical miles.
+
+To use it, give any of the observation files. \texttt{assess} takes the same ones, and \texttt{view} writes the viewer with them:
 {\small\begin{verbatim}
-node src/cli/cyclone.ts adjust track.dat --stations buoys.csv --satellites fixes.dat
+node src/cli/cyclone.ts adjust track.dat --stations buoys.csv --airports reports.csv
+     --satellites fixes.dat --vortex generalized --discard 42036
      --out adjusted.dat --report changes.csv
 \end{verbatim}}
 
@@ -214,6 +289,8 @@ node src/cli/cyclone.ts adjust track.dat --stations buoys.csv --satellites fixes
 \bibitem{meissner} Meissner and others (2018), Intensity and size of strong tropical cyclones in 2017. \url{https://ams.confex.com/ams/33HURRICANE/webprogram/Handout/Paper339308/Meissner_SMAP_D10_8.pdf}
 \bibitem{smos} Soil Moisture and Ocean Salinity wind products description. \url{https://earth.esa.int/eogateway/documents/20142/37627/SMOS-Wind-Products-Description.pdf}
 \bibitem{cygnss} Assessment of CYGNSS wind speed retrievals in tropical cyclones (2021). \url{http://dx.doi.org/10.3390/rs13245110}
+\bibitem{gahm} ADCIRC user guide, Generalized Asymmetric Holland Model. \url{https://adcirc.github.io/adcirc/user_guide/model_configuration/meteorological_forcing/generalized_asymmetric_holland_model.html}
+\bibitem{landsea} Landsea and Franklin (2013), Atlantic hurricane database uncertainty and presentation of a new database format. \url{https://doi.org/10.1175/MWR-D-12-00254.1}
 \bibitem{ike} Berg (2009), Tropical cyclone report, Hurricane Ike. \url{https://www.nhc.noaa.gov/data/tcr/AL092008_Ike.pdf}
 \end{thebibliography}
 \end{document}

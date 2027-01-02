@@ -1,7 +1,20 @@
 > **The 2025 application, kept for reference.** It no longer needs installing: open
 > `index.html` in a browser with a network connection. The desktop build described below was
 > removed in January 2027 because of security alerts in Electron. Do not use its exports in a
-> model. The README one level up says why.
+> model, because of these faults:
+>
+> - From best tracks and forecasts, it reads gusts as the radius of maximum winds. Exported
+>   files carry this error.
+> - It draws southeast wind radii in the northwest, and northwest in the southeast, so
+>   dragging a handle edits the wrong quadrant.
+> - It discards 50- and 64-knot radii, turns their rows into repeated points, and discards
+>   all wind radii in forecast files.
+> - After a wind is edited, the exported file holds both the old and the new value, and the
+>   old one is used when the file is loaded again.
+> - It keeps a missing pressure as 0 hPa.
+>
+> The new library refuses files with the first fault, and asks which column to use for files
+> with the fourth.
 
 ## Cyclone Track Editor/Visualizer
 

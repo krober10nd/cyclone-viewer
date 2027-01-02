@@ -14,6 +14,8 @@ export interface Reading extends Position {
   readonly wind: { readonly fromDeg: number; readonly speedMps: number } | null;
   readonly gustMps: number | null;
   readonly heightM: number | null;
+  /** Wind on land is shown, but not compared with a vortex over the sea. */
+  readonly onLand: boolean;
 }
 
 /** A value that was left out of use, and why. */
@@ -130,7 +132,7 @@ export function readObservations(text: string): Observations {
       else if (heightM !== null && !within(heightM, PLAUSIBLE.heightM)) drop('wind', 'not a plausible instrument height');
       else wind = { fromDeg, speedMps };
     } else if (speedMps !== null || fromDeg !== null) drop('wind', 'speed or direction is missing');
-    readings.push({ station, time, line, ...place, pressureHpa, wind, gustMps: number('gust'), heightM });
+    readings.push({ station, time, line, ...place, pressureHpa, wind, gustMps: number('gust'), heightM, onLand: false });
   }
   if (readings.length === 0) throw new SyntaxError('the observation file has no rows below its header');
   readings.sort((a, b) => (a.station < b.station ? -1 : a.station > b.station ? 1 : a.time - b.time));

@@ -172,3 +172,20 @@ test('every command in the README runs', () => {
     assert.ok(code === 0 || args[0] === 'check', line);
   }
 });
+
+test('Export for the generalized vortex', () => {
+  const helene = fileURLToPath(new URL('../data/observations/helene-2024-track.dat', import.meta.url));
+  const [out, input] = [join(folder, 'generalized.22'), join(folder, 'track.22')];
+  const result = run('export', helene, '--vortex', 'generalized', '--out', out, '--preprocessor-input', input);
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.out, /NWS +20\n +wind line +2024 09 24 12 1 0\.9 1\n/);
+  const [finished, track] = [out, input].map((p) => readFileSync(p, 'utf8').trimEnd().split('\n'));
+  assert.deepEqual(finished!.map((l) => l.split(',').slice(0, 17).filter((_, i) => i !== 10)), track!.map((l) => l.split(',').slice(0, 17).filter((_, i) => i !== 10)));
+  assert.equal(run('export', helene, '--out', join(folder, 'x.22'), '--preprocessor-input', input).code, 2);
+});
+
+test('Option of the other vortex', () => {
+  const result = run('export', 'any', '--vortex', 'generalized', '--boundary-layer', '0.9', '--out', join(folder, 'never.22'));
+  assert.equal(result.code, 2);
+  assert.match(result.err, /fixes it at 0\.9/);
+});

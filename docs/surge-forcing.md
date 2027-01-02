@@ -1,7 +1,10 @@
-# Surge forcing for ADCIRC's symmetric vortex
+# Surge forcing
 
-`export` writes `fort.22` for meteorological option NWS 8. The rules come from ADCIRC's
+`export` writes `fort.22` for the symmetric vortex (meteorological option NWS 8), and with
+`--vortex generalized` for the Generalized Asymmetric Holland Model (NWS 20). The rules come from ADCIRC's
 source at commit 452678a (10 December 2026).
+
+# Symmetric vortex, NWS 8
 
 ## What ADCIRC uses
 
@@ -45,5 +48,25 @@ therefore 5 hPa larger than the real one.
 - The wind line has six values. With waves or ice, add ADCIRC's time intervals after them.
 - For 10-minute winds, add the printed `&nws08Control` line at the end.
 
-`scripts/follow_adcirc.py` steps through a finished `fort.22` as ADCIRC does, and shows
+# Generalized Asymmetric Holland Model, NWS 20
+
+The file is finished. ADCIRC's preprocessor `aswip` is not needed, because its work is done
+here. `--preprocessor-input PATH` also writes the file that `aswip` would read, so that the
+two can be compared.
+
+- **ADCIRC uses** time, position, maximum wind, central pressure and the wind radii at 34, 50
+  and 64 knots. The radius of maximum winds counts only at a fix without wind radii.
+- **It ignores** outer pressure, outer radius and gusts. The background is 1013 hPa here too.
+- **Refused:** 10-minute winds, a run that does not start at a fix, more than 999 hours, a
+  track across the date line, a 50- or 64-knot radius without a 34-knot one, and a fix that no
+  vortex fits.
+- **Noted:** fixes without wind radii, quadrants that ADCIRC fills in, a pressure exponent
+  above 2.5, edits without effect, and storms south of the equator, where `aswip` adds the
+  motion as if winds turned counterclockwise.
+- **In `fort.15`:** NWS 20 and the printed wind line. Its last three values are 1 for the
+  file's format, 0.9 for the boundary layer, and 1 for the generalized vortex.
+
+# Checking a file
+
+`scripts/follow_adcirc.py` steps through a finished `fort.22` for the symmetric vortex as ADCIRC does, and shows
 where the run would stop.

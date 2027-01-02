@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.core.json",
-  "compilerOptions": { "types": ["node"], "noUncheckedIndexedAccess": false },
-  "include": ["src", "tests"]
+  "compilerOptions": { "types": ["node"], "lib": ["ES2024", "DOM", "DOM.Iterable"], "noUncheckedIndexedAccess": false },
+  "include": ["src", "tests", "scripts"]
 }

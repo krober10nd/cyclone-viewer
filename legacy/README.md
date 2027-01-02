@@ -1,3 +1,8 @@
+> **The 2025 application, kept for reference.** It no longer needs installing: open
+> `index.html` in a browser with a network connection. The desktop build described below was
+> removed in January 2027 because of security alerts in Electron. Do not use its exports in a
+> model. The README one level up says why.
+
 ## Cyclone Track Editor/Visualizer
 
 

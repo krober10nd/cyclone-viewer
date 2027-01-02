@@ -18,18 +18,39 @@ test('the library imports nothing from outside itself', () => {
   for (const file of files) assert.deepEqual(outside(read(file)), [], file);
 });
 
+test('the project has no runtime packages, and two exact ones for development', () => {
+  const manifests = globSync('**/package.json', { cwd: root, exclude: (name) => name === 'node_modules' });
+  assert.deepEqual(manifests, ['package.json']);
+  const { dependencies = {}, devDependencies, ...rest } = JSON.parse(read('package.json'));
+  assert.deepEqual(dependencies, {});
+  assert.deepEqual(Object.keys(devDependencies), ['@types/node', 'typescript']);
+  for (const version of Object.values(devDependencies)) assert.match(version as string, /^\d+\.\d+\.\d+$/);
+  for (const kind of ['peerDependencies', 'optionalDependencies', 'bundleDependencies']) assert.ok(!(kind in rest));
+});
+
+test('every import is from this project or from Node', () => {
+  for (const file of globSync(['src/**/*.ts', 'tests/**/*.ts'], { cwd: root })) {
+    if (file.endsWith('project.test.ts')) continue; // It holds a bad import as an example.
+    assert.deepEqual(outside(read(file)).filter((name) => !name.startsWith('node:')), [], file);
+  }
+});
+
 test('that check notices a bad import', () => {
   assert.deepEqual(outside(`import L from 'leaflet';\nimport { a } from './a.ts';`), ['leaflet']);
 });
 
 test('every scenario in the specs has a test of the same name', () => {
-  // Before the change is archived its specs are under changes/, and afterwards under specs/.
-  const active = 'openspec/changes/build-track-core/specs';
-  const base = existsSync(root + active) ? active : 'openspec/specs';
-  const capabilities = [
-    'track-model', 'best-track-files', 'custom-track-files', 'wind-radii-geometry', 'track-validation',
-  ];
-  for (const capability of capabilities) {
+  // Before a change is archived its specs are under changes/, and afterwards under specs/.
+  const built = {
+    'build-track-core': [
+      'track-model', 'best-track-files', 'custom-track-files', 'wind-radii-geometry', 'track-validation',
+    ],
+    'export-symmetric-forcing': ['symmetric-forcing', 'command-line'],
+  };
+  const capabilities = Object.entries(built).flatMap(([change, names]) => names.map((name) => [change, name] as const));
+  for (const [change, capability] of capabilities) {
+    const active = `openspec/changes/${change}/specs`;
+    const base = existsSync(root + active) ? active : 'openspec/specs';
     const scenarios = [...read(`${base}/${capability}/spec.md`).matchAll(/^#### Scenario: (.+)$/gm)].map((m) => m[1]!);
     const tests = new Set(
       [...read(`tests/${capability}.test.ts`).matchAll(/^test\((['"])(.+?)\1,/gm)].map((m) => m[2]!),

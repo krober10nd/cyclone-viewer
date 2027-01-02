@@ -1,21 +1,19 @@
 {
-    "name": "cyclone_viewer",
-    "version": "1.0.0",
-    "description": "Cyclone Track Editor/Visualizer",
-    "main": "main.js",
-    "scripts": {
-        "start": "electron .",
-        "package": "electron-packager . CycloneTracker --platform=darwin,linux --arch=x64 --out=release-builds --overwrite",
-        "package:mac": "electron-packager . CycloneTracker --platform=darwin --arch=x64 --out=release-builds --overwrite",
-        "package:win": "ELECTRON_PACKAGER_WINE=\"$(which wine)\" electron-packager . CycloneTracker --platform=win32 --arch=x64 --out=release-builds --overwrite",
-        "package:linux": "electron-packager . CycloneTracker --platform=linux --arch=x64 --out=release-builds --overwrite",
-        "package:all": "npm run package:mac && npm run package:linux && npm run package:win"
-    },
-    "dependencies": {
-        "electron": "^26.0.0",
-        "shpjs": "^6.1.0"
-    },
-    "devDependencies": {
-        "electron-packager": "^17.1.2"
-    }
+  "name": "cyclone-viewer",
+  "version": "2.0.0-alpha.1",
+  "private": true,
+  "description": "Prepares tropical cyclone tracks for storm surge modeling",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "exports": "./src/core/index.ts",
+  "scripts": {
+    "check": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "legacy": "cd legacy && npm install && npm start"
+  },
+  "devDependencies": {
+    "@types/node": ">=22",
+    "typescript": ">=5.8"
+  }
 }
